@@ -332,6 +332,8 @@
 /* Paid Ads > Rapportages: pakket maken */
 .rs-punt { display: grid; grid-template-columns: minmax(0, 2fr) 11rem minmax(0, 2fr); gap: 0.5rem; align-items: center; padding: 0.4rem 0; border-top: 1px solid var(--border, #e5e7eb); }
 .rs-punt-tekst { font-size: 0.92rem; }
+.rs-voorstel { display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; border-radius: 999px; font-size: 0.72rem; background: #fef3c7; color: #92400e; }
+.rs-punt-hint { display: block; margin-top: 0.2rem; }
 .rs-pakket-tekst { width: 100%; margin-top: 0.75rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.8rem; line-height: 1.4; }
 @media (max-width: 720px) { .rs-punt { grid-template-columns: 1fr; } }
 .rs-opties { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: 0.4rem 1rem; padding: 0.5rem 0; }

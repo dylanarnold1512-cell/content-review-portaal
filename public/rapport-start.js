@@ -157,7 +157,7 @@
   function puntenHtml() {
     if (!staat.punten.length) return '<p class="rs-hint">Plak hierboven de next steps van het vorige rapport, een per regel. Daarna kies je per punt of het is opgepakt.</p>';
     return staat.punten.map((p, i) => `<div class="rs-punt">
-      <div class="rs-punt-tekst">${i + 1}. ${e(p.tekst)}</div>
+      <div class="rs-punt-tekst">${i + 1}. ${e(p.tekst)}${p.voorstel ? ' <span class="rs-voorstel">voorstel</span>' : ''}${p.hint ? `<small class="rs-hint rs-punt-hint">${e(p.hint)}</small>` : ''}</div>
       <select data-punt="${i}" data-veld="status" aria-label="Status van punt ${i + 1}">
         <option value=""${!p.status ? ' selected' : ''}>Kies status</option>
         <option value="opgepakt"${p.status === 'opgepakt' ? ' selected' : ''}>Opgepakt</option>
@@ -266,6 +266,7 @@
       <label class="rs-veld rs-notities"><span>Wat moet ik weten over deze maand?</span><textarea id="rsContext" rows="3" placeholder="Optioneel. Bijvoorbeeld wat je hebt aangepast, wat de klant zei of wat er speelde.">${e(staat.context)}</textarea></label>
       <label class="rs-veld rs-notities"><span>Next steps van het vorige rapport (een per regel)</span><textarea id="rsPuntenTekst" rows="4">${e(staat.puntenTekst)}</textarea></label>
       <div id="rsPunten">${puntenHtml()}</div>
+      <div class="rs-acties"><button type="button" id="rsStelVoor">Status voorstellen uit Google Ads wijzigingen</button></div>
       <details class="rs-details"><summary>Onderdelen (standaard alles aan)</summary>
         <div class="rs-opties">${OPTIES.map((o) => `<label><input type="checkbox" data-optie="${o[0]}"${staat.opties[o[0]] !== false ? ' checked' : ''}> ${e(o[1])}</label>`).join('')}</div>
       </details>
@@ -303,6 +304,29 @@
     staat.leesMelding = { fout: true, tekst: 'Je koos een andere klant of maand. Het ingelezen rapport en de next steps zijn gewist, upload ze opnieuw.' };
   }
 
+  // Voorstel voor de status van de next steps, op basis van de wijzigingen in Google Ads. Vult alleen punten zonder status.
+  async function stelStatusVoor() {
+    const gekozen = keuzeSleutel();
+    if (!staat.punten.length) { staat.leesMelding = { fout: true, tekst: 'Er zijn nog geen next steps om een voorstel voor te doen.' }; teken(); return; }
+    staat.leesMelding = { tekst: 'De wijzigingen uit Google Ads worden opgehaald voor een voorstel. Dit kan even duren.' };
+    teken();
+    try {
+      const r = await adminApi('/rapport-punten-voorstel', { method: 'POST', body: JSON.stringify({ klant: staat.klant, jaar: staat.jaar, maand: staat.maand, punten: staat.punten.map((p) => ({ tekst: p.tekst })) }) });
+      if (gekozen !== keuzeSleutel()) return;
+      (r.punten || []).forEach((v, i) => {
+        const p = staat.punten[i];
+        if (!p || p.status) return;
+        p.hint = v.hint || '';
+        if (v.status) { p.status = v.status; p.toelichting = p.toelichting || v.toelichting || ''; p.voorstel = true; }
+      });
+      const n = staat.punten.filter((p) => p.voorstel).length;
+      staat.leesMelding = { tekst: n ? `Voor ${n} van de ${staat.punten.length} punten staat een voorstel klaar. Controleer ze en pas aan waar nodig. De rest moet je zelf bevestigen.` : 'Ik kon voor geen enkel punt een voorstel doen. Kies de statussen zelf.' };
+    } catch (err) {
+      staat.leesMelding = { fout: true, tekst: `Het voorstel maken mislukte: ${err.message}` };
+    }
+    teken();
+  }
+
   async function leesRapport(bestand, soort) {
     const gekozen = keuzeSleutel();
     staat.leesMelding = { tekst: `${bestand.name} wordt ingelezen` };
@@ -324,7 +348,7 @@
       }
       else {
         staat.vorigNaam = bestand.name;
-        if ((r.nextSteps || []).length) { staat.puntenTekst = r.nextSteps.join('\n'); bouwPunten(); staat.leesMelding = { tekst: `${r.nextSteps.length} next steps gevonden in ${bestand.name}. Controleer ze en kies per punt de status.` }; }
+        if ((r.nextSteps || []).length) { staat.puntenTekst = r.nextSteps.join('\n'); bouwPunten(); staat.leesMelding = { tekst: `${r.nextSteps.length} next steps gevonden in ${bestand.name}. Controleer ze en kies per punt de status.` }; teken(); await stelStatusVoor(); return; }
         else staat.leesMelding = { fout: true, tekst: `Geen next steps gevonden in ${bestand.name}. Plak ze zelf in het veld hieronder.` };
       }
     } catch (err) {
@@ -347,6 +371,8 @@
     }
     bindPunten(root);
     root.querySelectorAll('[data-optie]').forEach((cb) => cb.addEventListener('change', () => { staat.opties[cb.dataset.optie] = cb.checked; }));
+    const sv = root.querySelector('#rsStelVoor');
+    if (sv) sv.addEventListener('click', stelStatusVoor);
     const m = root.querySelector('#rsMaakPakket');
     if (m) m.addEventListener('click', () => maakPakket());
     const k = root.querySelector('#rsKopieer');
@@ -364,14 +390,16 @@
 
   function bindPunten(root) {
     root.querySelectorAll('[data-punt]').forEach((el) => {
-      const zet = () => { const p = staat.punten[Number(el.dataset.punt)]; if (p) p[el.dataset.veld] = el.value; };
+      const zet = () => { const p = staat.punten[Number(el.dataset.punt)]; if (p) { p[el.dataset.veld] = el.value; if (el.dataset.veld === 'status') { p.voorstel = false; p.hint = ''; const rij = el.closest('.rs-punt'); if (rij) rij.querySelectorAll('.rs-voorstel, .rs-punt-hint').forEach((x) => x.remove()); } } };
       el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', zet);
     });
   }
 
   async function maakPakket() {
     const open = staat.punten.filter((p) => !p.status).length;
+    const onbevestigd = staat.punten.filter((p) => p.voorstel).length;
     if (open && !window.confirm(`${open} actiepunten hebben nog geen status. Toch doorgaan?`)) return;
+    if (onbevestigd && !window.confirm(`${onbevestigd} statussen zijn nog een voorstel uit de wijzigingen in Google Ads. Kloppen ze? Kies OK om door te gaan.`)) return;
     staat.pakketBezig = true; staat.pakketMelding = null; staat.pakket = null; teken();
     try {
       const r = await adminApi('/rapport-pakket', { method: 'POST', body: JSON.stringify({ klant: staat.klant, jaar: staat.jaar, maand: staat.maand, context: staat.context, rapportTekst: staat.rapportTekst, rapportCijfers: staat.rapportCijfers, verloopCijfers: staat.rapportVerloop, actiepunten: staat.punten, opties: Object.fromEntries(OPTIES.map((o) => [o[0], staat.opties[o[0]] !== false])) }) });

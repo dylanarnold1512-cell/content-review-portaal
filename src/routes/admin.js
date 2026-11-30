@@ -15,6 +15,7 @@ const cockpitService = require('../services/cockpit');
 const rapportStart = require('../services/rapportStart');
 const rapportBulk = require('../services/rapportBulk');
 const rapportKlanten = require('../services/rapportKlanten');
+const actiepuntVoorstel = require('../services/actiepuntVoorstel');
 const pakket = require('../services/pakket');
 const mailPakket = require('../services/mailPakket');
 const aiFaq = require('../services/aiFaq');
@@ -288,6 +289,15 @@ router.post('/rapport-start', requireAdmin, async (req, res) => {
 });
 
 // Paid Ads: alle klanten van een organisatie in een keer starten (Render eerst wakker, daarna een voor een).
+// Paid Ads: voorstel voor de status van de next steps van vorige maand, op basis van de wijzigingen in Google Ads.
+router.post('/rapport-punten-voorstel', requireAdmin, async (req, res) => {
+  try {
+    const b = req.body || {};
+    res.json(await actiepuntVoorstel.voorstel({ klant: b.klant, jaar: b.jaar, maand: b.maand, punten: b.punten }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
 router.get('/rapport-bulk/config', requireAdmin, async (req, res) => {
   try {
     const { klanten, bron } = await rapportKlanten.klantenPerOrganisatie();
