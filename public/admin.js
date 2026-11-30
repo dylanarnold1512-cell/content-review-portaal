@@ -837,6 +837,7 @@ function bindInstellingen(root) {
         const antw = await adminApi(`/settings/${encodeURIComponent(client)}`, { method: 'POST', body: JSON.stringify({ field: 'producten', value: select.value }) });
         entry.producten = select.value;
         renderError('');
+        await loadIdeaProposals();
         if (antw && antw.melding) { await loadOnboarding(); renderError(antw.melding); }
         // Opnieuw tekenen: bij Pagr. of Beide verschijnen Pagina's per maand en Paginameting, bij Blogr. verdwijnen ze.
         if (entry.id) { renderInstellingen(entry, root); return; }
@@ -908,7 +909,6 @@ function bindInstellingen(root) {
         const entry = adminState.clients.find((c) => c.id === client);
         if (entry) entry[field] = value;
         renderError('');
-        if (field === 'ideaEnrichmentEnabled') await loadIdeaProposals();
       } catch (err) {
         input.checked = !value; // terugzetten bij een fout
         renderError(err.message);
@@ -920,6 +920,18 @@ function bindInstellingen(root) {
 }
 
 // ---- Ideeën ter beoordeling ----
+// Zonder slug is een idee nog niet aangevuld. Afwijzen kan dan wel, goedkeuren nog niet.
+function ideeNogNietAangevuld(p) {
+  return p.zelfAanvullen
+    ? ' Nog niet aangevuld: vul in Notion de zoekwoorden, slug en publicatiedatum in. Daarna kun je goedkeuren.'
+    : ' Nog niet aangevuld: zoekwoorden en slug ontbreken. Goedkeuren kan zodra die er zijn.';
+}
+
+// Elke klant met het blogproduct kan blogideeën hebben, ook als de klant ze zelf niet mag aandragen.
+function klantenMetIdeeen(klanten) {
+  return klanten.filter((c) => !c.alleenOnboarding && heeftBlogr(c));
+}
+
 function ideeKaart(p, klantId) {
   return `
       <div class="proposal-card" data-page-id="${p.id}" data-client="${escapeHtmlAdmin(klantId)}">
@@ -942,22 +954,22 @@ function ideeKaart(p, klantId) {
           ${p.bestaandeUrl ? `<div><span class="seo-label">Bestaande URL</span>${escapeHtmlAdmin(p.bestaandeUrl)}</div>` : ''}
           ${p.opmerkingenKlant ? `<div><span class="seo-label">Toelichting klant</span>${escapeHtmlAdmin(p.opmerkingenKlant)}</div>` : ''}
         </div>
-        <p class="admin-footnote">${p.vanKlant ? 'Idee van de klant. Na goedkeuren krijgt de klant een mail.' : 'Eigen onderwerp. De klant krijgt geen mail.'}${p.slug ? '' : ' Nog niet aangevuld: vul eerst in Notion de zoekwoorden, slug en publicatiedatum in.'}</p>
+        <p class="admin-footnote">${p.vanKlant ? 'Idee van de klant. Na goedkeuren krijgt de klant een mail.' : 'Eigen onderwerp. De klant krijgt geen mail.'}${p.slug ? '' : ideeNogNietAangevuld(p)}</p>
         <div class="proposal-actions">
-          <button type="button" class="btn btn-approve proposal-approve">Goedkeuren</button>
+          <button type="button" class="btn btn-approve proposal-approve"${p.slug ? '' : ' disabled title="Eerst aanvullen"'}>Goedkeuren</button>
           <button type="button" class="btn btn-reject proposal-reject">Afwijzen</button>
         </div>
       </div>`;
 }
 
 function ideeenHtml(klanten, metKop) {
-  const metFunctie = klanten.filter((c) => c.ideaEnrichmentEnabled);
+  const metFunctie = klantenMetIdeeen(klanten);
   if (!metFunctie.length) {
-    return `<p class="admin-footnote">${klanten.length === 1 ? 'Deze klant heeft' : 'Geen enkele klant heeft'} ideeën aandragen niet aanstaan.</p>`;
+    return `<p class="admin-footnote">${klanten.length === 1 ? 'Deze klant heeft geen blogs.' : 'Geen enkele klant heeft blogs.'}</p>`;
   }
   // Op het algemene scherm alleen klanten met ideeën: geen rij lege kopjes.
   const metIdeeen = klanten.length === 1 ? metFunctie : metFunctie.filter((c) => (adminState.ideeen[c.id] || []).length);
-  if (!metIdeeen.length) return '<div class="p-kaart ck-leeg">Geen ideeën ter beoordeling. Nieuwe ideeën van klanten komen ook in de Cockpit.</div>';
+  if (!metIdeeen.length) return '<div class="p-kaart ck-leeg">Geen ideeën ter beoordeling. Nieuwe blogideeën komen ook in de Cockpit.</div>';
   return metIdeeen.map((c) => {
     const lijst = adminState.ideeen[c.id] || [];
     const kaarten = lijst.length
@@ -1061,25 +1073,31 @@ function renderIdeeenScherm() {
 }
 
 async function loadIdeaProposals() {
-  const metFunctie = adminState.clients.filter((c) => c.ideaEnrichmentEnabled);
+  const vorige = adminState.ideeen || {};
   const nieuw = {};
   const fouten = [];
   // Een fout bij een klant mag de ideeën van de andere klanten niet verbergen.
   await Promise.all(
-    metFunctie.map(async (c) => {
+    klantenMetIdeeen(adminState.clients).map(async (c) => {
       try {
         const data = await adminApi(`/${encodeURIComponent(c.id)}/idea-proposals`);
         nieuw[c.id] = data.proposals || [];
       } catch (err) {
+        if (vorige[c.id]) nieuw[c.id] = vorige[c.id];
         fouten.push(`${c.naam}: ${err.message}`);
       }
     })
   );
+  // Alleen opnieuw tekenen als er iets veranderd is, zodat het verversen het scherm met rust laat.
+  const afdruk = (lijst) => JSON.stringify(Object.keys(lijst).sort().map((id) => [id, lijst[id]]));
+  const veranderd = afdruk(vorige) !== afdruk(nieuw);
   adminState.ideeen = nieuw;
   updateIdeeenTeller();
-  if (['klanten', 'ideeen'].includes(huidig.view) || (huidig.view === 'klant' && huidig.tab === 'ideeen')) toonScherm();
+  if (veranderd && (['klanten', 'ideeen'].includes(huidig.view) || (huidig.view === 'klant' && huidig.tab === 'ideeen'))) toonScherm();
   if (fouten.length) renderError(`Ideeën laden mislukt bij ${fouten.join(' / ')}`);
 }
+// Ideeën die binnenkomen terwijl de cockpit openstaat, verschijnen vanzelf.
+setInterval(loadIdeaProposals, 5 * 60 * 1000);
 
 async function loadSettings() {
   try {

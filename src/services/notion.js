@@ -141,33 +141,33 @@ async function getPageContentHtml(notion, pageId) {
   return html;
 }
 
+// Alle rijen die bij een vraag horen, met paginering. Notion geeft er per keer hooguit 100. Max 1000 om een
+// eindeloze lus te voorkomen.
+async function vraagAlles(notion, vraag) {
+  const pages = [];
+  let cursor;
+  for (let i = 0; i < 10; i++) {
+    const res = await notion.databases.query({ ...vraag, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
+    pages.push(...res.results);
+    if (!res.has_more) break;
+    cursor = res.next_cursor;
+  }
+  return pages;
+}
+
 async function listItems(clientId, statusFilter) {
   const config = getClient(clientId);
   const notion = getNotionClient(clientId);
   const filter = statusFilter
     ? { property: config.fields.status, select: { equals: statusFilter } }
     : undefined;
-  const res = await notion.databases.query({
-    database_id: config.databaseId,
-    ...(filter ? { filter } : {}),
-    page_size: 100
-  });
-  return res.results.map((page) => summarizePage(page, config.fields));
+  const pages = await vraagAlles(notion, { database_id: config.databaseId, ...(filter ? { filter } : {}) });
+  return pages.map((page) => summarizePage(page, config.fields));
 }
 
-// Alle pagina's van de contentplanning, met paginering (voor de cockpit). Max 1000 om een eindeloze lus te voorkomen.
+// Alle pagina's van de contentplanning (voor de cockpit).
 async function listAllPages(clientId) {
-  const config = getClient(clientId);
-  const notion = getNotionClient(clientId);
-  const pages = [];
-  let cursor;
-  for (let i = 0; i < 10; i++) {
-    const res = await notion.databases.query({ database_id: config.databaseId, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
-    pages.push(...res.results);
-    if (!res.has_more) break;
-    cursor = res.next_cursor;
-  }
-  return pages.map((page) => summarizePage(page, config.fields));
+  return listItems(clientId);
 }
 
 async function getItemDetail(clientId, pageId) {
@@ -246,30 +246,28 @@ async function createIdea(clientId, { titel, hoofdkeyword, toelichting }) {
   return { id: page.id };
 }
 
-// Admin-kant: ideeën die klaarstaan voor Dylans ja/nee, van de klant (aangevuld door de idee-verrijking) of van
-// een topic generator. Status staat nog op "Idee". Slug ingevuld is het signaal dat het idee compleet is. Elke klant
-// moet dus fields.slug hebben in clients.js, anders blijft deze lijst leeg.
+// Admin-kant: ideeën die klaarstaan voor Dylans ja/nee, van de klant of van een topic generator. Dit zijn precies
+// alle rijen met status "Idee", dus dezelfde die de klant in zijn portaal ziet. Een idee zonder slug is nog niet
+// aangevuld: het staat wel in de lijst, maar goedkeuren kan pas als de slug er is. Bij klanten zonder idee verrijking
+// in n8n (ideasWithoutEnrichment) vul je die zelf in Notion in.
 async function listIdeaProposals(clientId) {
   const config = getClient(clientId);
+  if (!config.databaseId) return [];
   const notion = getNotionClient(clientId);
-  const res = await notion.databases.query({
+  const pages = await vraagAlles(notion, {
     database_id: config.databaseId,
-    filter: { property: config.fields.status, select: { equals: config.statusValues.idea } },
-    page_size: 100
+    filter: { property: config.fields.status, select: { equals: config.statusValues.idea } }
   });
-  const ideeen = res.results
-    .map((page) => summarizePage(page, config.fields))
-    // Zonder automatische aanvulling krijgt een idee van de klant nooit vanzelf een slug. Toon het dan toch.
-    .filter((item) => item.slug || (config.ideasWithoutEnrichment && item.vanKlant));
+  const ideeen = pages.map((page) => ({
+    ...summarizePage(page, config.fields),
+    zelfAanvullen: Boolean(config.ideasWithoutEnrichment)
+  }));
   if (!ideeen.length) return ideeen;
 
   // Dubbelingencontrole: vergelijk met alle andere rijen (gepland, gepubliceerd, andere ideeën).
   // Faalt de extra query, dan tonen we de ideeën gewoon zonder waarschuwing.
   try {
-    const alle = await notion.databases.query({ database_id: config.databaseId, page_size: 100 });
-    const anderen = alle.results
-      .map((page) => summarizePage(page, config.fields))
-      .filter((item) => item.status !== config.statusValues.rejected);
+    const anderen = (await listAllPages(clientId)).filter((item) => item.status !== config.statusValues.rejected);
     return ideeen.map((idee) => ({ ...idee, overlap: vindOverlap(idee, anderen) }));
   } catch (err) {
     return ideeen.map((idee) => ({ ...idee, overlap: [] }));
@@ -278,8 +276,9 @@ async function listIdeaProposals(clientId) {
 
 // decision: 'approve' zet 'm op de status die de blogworkflow van deze klant oppakt (meestal Gepland, bij PPExport
 // In generatie), 'reject' zet 'm op Afgewezen. Geeft het bijgewerkte item terug en of de status echt veranderde
-// (dubbel klikken verandert niets). Goedkeuren kan alleen met een publicatiedatum na vandaag: de blogworkflow pakt
-// alleen de datum van die dag op en draait 's ochtends, dus anders wordt de blog mogelijk nooit geschreven.
+// (dubbel klikken verandert niets). Goedkeuren kan alleen als het idee is aangevuld (slug) en een publicatiedatum na
+// vandaag heeft: de blogworkflow pakt alleen de datum van die dag op en draait 's ochtends, dus anders wordt de blog
+// mogelijk nooit geschreven.
 async function decideIdeaProposal(clientId, pageId, decision, nu = new Date()) {
   const config = getClient(clientId);
   const notion = getNotionClient(clientId);
@@ -289,6 +288,11 @@ async function decideIdeaProposal(clientId, pageId, decision, nu = new Date()) {
   const voor = await notion.pages.retrieve({ page_id: pageId });
   const vorigeStatus = readProperty(voor, config.fields.status);
   if (decision === 'approve' && vorigeStatus === config.statusValues.idea) {
+    if (config.fields.slug && !readProperty(voor, config.fields.slug)) {
+      const fout = new Error('Dit idee is nog niet aangevuld: de slug ontbreekt. Goedkeuren kan zodra de zoekwoorden en slug in Notion staan.');
+      fout.status = 400;
+      throw fout;
+    }
     const datum = String(readProperty(voor, config.fields.publishDate) || '').slice(0, 10);
     const vandaag = nu.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
     if (!datum || datum <= vandaag) {
