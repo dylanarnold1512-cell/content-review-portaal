@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const root = path.join(__dirname, '..', '..');
 const uit = path.resolve(process.argv[2] || path.join(root, 'handleiding', 'schermen-demo'));
 fs.mkdirSync(uit, { recursive: true });
-const SLUG = require('./demo-data').SLUG;
+const SLUG = require(process.env.DEMO_DATA || './demo-data').SLUG;
 const PORT = 3999;
 
 const SCHERMEN = [
@@ -17,7 +17,8 @@ const SCHERMEN = [
   ['ai', 'ai', 1280, 1000],
   ['rapporten', 'maandrapporten', 1280, 800],
   ['blogs', 'blogs', 1280, 860],
-  ['publiceren', 'publiceren', 1280, 1000]
+  ['publiceren', 'publiceren', 1280, 1000],
+  ...(process.env.DEMO_EXTRA ? [['kennisdocument', 'kennisdocument', 1280, 900], ['merkprofiel', 'merkprofiel', 1280, 1000], ...(require(process.env.DEMO_DATA || './demo-data').beeldRijen ? [['beeldbank', 'beeldbank', 1280, 800]] : [])] : [])
 ];
 
 (async () => {

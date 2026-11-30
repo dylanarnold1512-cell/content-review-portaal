@@ -1,0 +1,49 @@
+{
+  "klant": "Hostel Roots",
+  "slug": "roots",
+  "email": "marion@hostelroots.nl",
+  "contact": "Marion",
+  "blogr": true,
+  "pagr": false,
+  "strategie": {
+    "tempo": "In de eerste drie maanden komen er twaalf blogs.",
+    "verdeling": "Groepen en zakelijk eerst",
+    "verdelingUitleg": "5 van de 12 blogs gaan over groepen en teams. Die vullen de bedden van zondag tot en met woensdag.",
+    "gebied": "Tilburg en Brabant",
+    "gebiedUitleg": "De blogs gaan over Tilburg, de Spoorzone en alles op loopafstand van het station.",
+    "clusters": [
+      "Overnachten in Tilburg",
+      "Groepen en vrienden",
+      "Zakelijk en teams",
+      "Tilburg ontdekken",
+      "013, concerten en festivals",
+      "Fietsers en backpackers",
+      "Gezinnen en vrouwen"
+    ],
+    "google": "blogs beantwoorden de vragen die mensen echt stellen, zoals wat je kunt doen rond het station of waar een groep kan overnachten. Ze verwijzen naar de juiste kamer of naar de boekpagina.",
+    "ai": "een direct antwoord bovenaan, concrete feiten zoals de ligging naast het station en een vragenblok onderaan. Elke week meten we of ChatGPT en Gemini Hostel Roots noemen.",
+    "zakelijk": "deze blogs gaan over vergaderen, een teamuitje met overnachting en het hele hostel boeken van zondag tot en met woensdag.",
+    "niet": "Geen datums van evenementen, geen concurrenten en geen partnernamen zonder jullie akkoord. Prijzen alleen als vanafprijs en alleen als jullie die hebben bevestigd. Geen huisregels, borg of annuleringsvoorwaarden: die staan in jullie eigen documenten."
+  },
+  "blogsPerMaand": 4,
+  "paginasPerMaand": 0,
+  "eersteBlog": "Wat te doen in Tilburg rond het station? Vijf plekken op loopafstand",
+  "volgendeBlogDatum": "4 dec",
+  "volgendeBlogTitel": "Spoorpark en LocHal: een dag in de Spoorzone",
+  "contactAdvertisr": "marc@advertisr.nl of dylan@advertisr.nl",
+  "fotoTip": "foto's van de kamers, de bar en de buurt werken het beste.",
+  "schermenMap": "schermen",
+  "demoSchermen": [
+    "overzicht",
+    "blogs",
+    "google",
+    "ai",
+    "rapporten",
+    "publiceren",
+    "kennisdocument",
+    "merkprofiel",
+    "beeldbank"
+  ],
+  "demoMap": "schermen-demo-roots",
+  "zonderSchermen": []
+}

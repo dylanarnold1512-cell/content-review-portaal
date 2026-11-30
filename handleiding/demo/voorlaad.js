@@ -3,7 +3,7 @@
 const http = require('http');
 const path = require('path');
 const root = path.join(__dirname, '..', '..');
-const d = require('./demo-data');
+const d = require(process.env.DEMO_DATA || './demo-data');
 
 process.env.N8N_API_KEY = 'demo';
 process.env.PORTAL_PASSWORD_DEMO = 'demo';
@@ -21,7 +21,9 @@ const TABELLEN = {
   '42vYfT6ktan72bpa': [d.clientRij()],
   uXuHu6NGcQuu8WRq: d.autoPublicatieRijen(),
   pkdY2ZoRt12SSZPT: d.googleRijen(),
-  fOe0eUDOQ7FNaL1r: d.promptRijen()
+  fOe0eUDOQ7FNaL1r: d.promptRijen(),
+  ...(d.beeldRijen ? { sAkIrfiuFopOFoxw: d.beeldRijen() } : {}),
+  ...(d.kennisRij ? { Y0RM8H04QYBtFfne: [d.kennisRij()], ZG3rObbabNWtoI28: [d.profielRij()] } : {})
 };
 
 const nep = http.createServer((req, res) => {
@@ -41,7 +43,7 @@ process.env.N8N_BASE_URL = 'http://127.0.0.1:5999';
 const cfg = require(path.join(root, 'src/config/clients.js'));
 cfg.clients.push({
   id: d.SLUG, naam: d.NAAM, producten: 'Blogr.', notionTokenEnv: 'NOTION_TOKEN_DEMO', performanceV2: true, databaseId: 'demo',
-  reviewEnabled: true, performanceEnabled: true, ideaEnrichmentEnabled: false, merkprofiel: true, aiZichtbaarheid: true, loginPasswordEnv: 'PORTAL_PASSWORD_DEMO',
+  reviewEnabled: true, performanceEnabled: true, ideaEnrichmentEnabled: false, merkprofiel: true, beeldbank: !!d.beeldRijen, aiZichtbaarheid: true, loginPasswordEnv: 'PORTAL_PASSWORD_DEMO',
   fields: { title: 'Titel', status: 'Status', category: 'Cluster', publishDate: 'Publicatiedatum', customerNotes: 'Opmerkingen', wordpressPostId: 'WP post ID', liveUrl: 'Live URL', mainKeyword: 'Hoofdkeyword', secondaryKeywords: 'Secundaire keywords', searchIntent: 'Zoekintentie', cluster: 'Cluster', seoTitle: 'SEO Meta Title', seoDescription: 'SEO Meta Description', slug: 'Slug' },
   statusValues: { review: 'Ter review', approved: 'Goedgekeurd', rejected: 'Afgewezen', published: 'Gepubliceerd', idea: 'Idee', planned: 'Gepland', generating: 'In generatie' }
 });
