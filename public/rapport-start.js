@@ -23,7 +23,7 @@
     });
     return uit;
   }
-  const staat = { config: null, org: '', klant: '', maand: 0, jaar: 0, waarden: {}, notities: '', bezig: false, melding: null, starts: [], timer: null, context: '', rapportTekst: '', rapportCijfers: {}, rapportVerloop: null, rapportNaam: '', vorigNaam: '', leesMelding: null, puntenTekst: '', punten: [], pakket: null, opties: {}, pakketBezig: false, pakketMelding: null, invoerOpen: false, mailWens: '', voorbeelden: [], voorbeeldKlant: '', nieuweMail: '', voorbeeldMelding: null };
+  const staat = { config: null, org: '', klant: '', maand: 0, jaar: 0, waarden: {}, notities: '', bezig: false, melding: null, starts: [], timer: null, context: '', rapportTekst: '', rapportCijfers: {}, rapportVerloop: {}, invoerSleutel: '', rapportNaam: '', vorigNaam: '', leesMelding: null, puntenTekst: '', punten: [], pakket: null, opties: {}, pakketBezig: false, pakketMelding: null, invoerOpen: false, mailWens: '', voorbeelden: [], voorbeeldKlant: '', nieuweMail: '', voorbeeldMelding: null };
 
   function vorigeMaand() {
     const d = new Date();
@@ -118,8 +118,8 @@
     }));
     const k = root.querySelector('#rsKlant');
     if (k) k.addEventListener('change', () => { leesVelden(root); staat.klant = k.value; staat.melding = null; teken(); });
-    root.querySelector('#rsMaand').addEventListener('change', (ev) => { staat.maand = Number(ev.target.value); });
-    root.querySelector('#rsJaar').addEventListener('change', (ev) => { staat.jaar = Number(ev.target.value); });
+    root.querySelector('#rsMaand').addEventListener('change', (ev) => { staat.maand = Number(ev.target.value); if (staat.invoerSleutel) { leesVelden(root); teken(); } });
+    root.querySelector('#rsJaar').addEventListener('change', (ev) => { staat.jaar = Number(ev.target.value); if (staat.invoerSleutel) { leesVelden(root); teken(); } });
     root.querySelector('#rsStart').addEventListener('click', () => verstuur(root));
   }
 
@@ -293,15 +293,32 @@
     });
   }
 
+  // Een geupload rapport en de next steps horen bij een klant en maand. Wissel je daarvan, dan gaan ze eruit,
+  // zodat cijfers van de ene klant nooit in het pakket van een andere komen.
+  const keuzeSleutel = () => `${staat.klant}|${staat.jaar}|${staat.maand}`;
+
+  function wisOudeInvoer() {
+    if (!staat.invoerSleutel || staat.invoerSleutel === keuzeSleutel()) return;
+    Object.assign(staat, { invoerSleutel: '', rapportTekst: '', rapportCijfers: {}, rapportVerloop: {}, rapportNaam: '', vorigNaam: '', puntenTekst: '', punten: [], pakket: null, pakketMelding: null });
+    staat.leesMelding = { fout: true, tekst: 'Je koos een andere klant of maand. Het ingelezen rapport en de next steps zijn gewist, upload ze opnieuw.' };
+  }
+
   async function leesRapport(bestand, soort) {
+    const gekozen = keuzeSleutel();
     staat.leesMelding = { tekst: `${bestand.name} wordt ingelezen` };
     teken();
     try {
       const dataBase64 = await leesBestand(bestand);
       const r = await adminApi('/rapport-lees', { method: 'POST', body: JSON.stringify({ filename: bestand.name, contentType: bestand.type, dataBase64, maand: soort === 'nu' ? staat.maand : staat.maand - 1 || 12 }) });
+      if (gekozen !== keuzeSleutel()) {
+        staat.leesMelding = { fout: true, tekst: 'Je koos een andere klant of maand tijdens het inlezen. Upload het bestand opnieuw.' };
+        teken();
+        return;
+      }
+      staat.invoerSleutel = gekozen;
       if (soort === 'nu') {
         staat.rapportTekst = r.tekst; staat.rapportNaam = bestand.name; staat.rapportCijfers = r.cijfers || {};
-        staat.rapportVerloop = { voor: `${staat.klant}|${staat.jaar}|${staat.maand}`, cijfers: r.verloopCijfers || {} };
+        staat.rapportVerloop = r.verloopCijfers || {};
         const g = staat.rapportCijfers.googleAds;
         staat.leesMelding = g && g.conversies !== undefined ? { tekst: `${bestand.name} ingelezen. Google Ads conversies in het rapport: ${g.conversies}.` } : { fout: true, tekst: `${bestand.name} ingelezen, maar ik vond geen Google Ads conversies in de tabellen. Het portaal gebruikt dan de cijfers uit n8n, als die er zijn.` };
       }
@@ -325,7 +342,7 @@
     if (c) c.addEventListener('input', () => { staat.context = c.value; });
     const pt = root.querySelector('#rsPuntenTekst');
     if (pt) {
-      pt.addEventListener('input', () => { staat.puntenTekst = pt.value; });
+      pt.addEventListener('input', () => { staat.puntenTekst = pt.value; staat.invoerSleutel = keuzeSleutel(); });
       pt.addEventListener('change', () => { bouwPunten(); const el = root.querySelector('#rsPunten'); el.innerHTML = puntenHtml(); bindPunten(root); });
     }
     bindPunten(root);
@@ -357,7 +374,7 @@
     if (open && !window.confirm(`${open} actiepunten hebben nog geen status. Toch doorgaan?`)) return;
     staat.pakketBezig = true; staat.pakketMelding = null; staat.pakket = null; teken();
     try {
-      const r = await adminApi('/rapport-pakket', { method: 'POST', body: JSON.stringify({ klant: staat.klant, jaar: staat.jaar, maand: staat.maand, context: staat.context, rapportTekst: staat.rapportTekst, rapportCijfers: staat.rapportCijfers, verloopCijfers: staat.rapportVerloop && staat.rapportVerloop.voor === `${staat.klant}|${staat.jaar}|${staat.maand}` ? staat.rapportVerloop.cijfers : undefined, actiepunten: staat.punten, opties: Object.fromEntries(OPTIES.map((o) => [o[0], staat.opties[o[0]] !== false])) }) });
+      const r = await adminApi('/rapport-pakket', { method: 'POST', body: JSON.stringify({ klant: staat.klant, jaar: staat.jaar, maand: staat.maand, context: staat.context, rapportTekst: staat.rapportTekst, rapportCijfers: staat.rapportCijfers, verloopCijfers: staat.rapportVerloop, actiepunten: staat.punten, opties: Object.fromEntries(OPTIES.map((o) => [o[0], staat.opties[o[0]] !== false])) }) });
       staat.pakket = r;
       staat.pakketMelding = !r.conceptGeschreven ? { fout: true, tekst: `Pakket klaar, maar zonder concept learnings. ${r.conceptReden || ''}` } : r.rapportAanwezig ? { tekst: 'Pakket klaar. Upload het rapport en het pakket in ChatGPT.' } : { fout: true, tekst: 'Pakket klaar, maar de rapportcijfers van deze maand staan nog niet in n8n. Daardoor is er niets afgestemd met het rapport. Start eerst het rapport en maak het pakket daarna opnieuw.' };
     } catch (err) {
@@ -368,6 +385,7 @@
   }
 
   function teken() {
+    wisOudeInvoer();
     const root = document.getElementById('viewRapportstart');
     root.innerHTML = `<div class="p-pagina">
       <div class="p-ov-kop"><div><h1>Rapportages</h1><p>Start de maandrapportage voor een klant. Dit is hetzelfde formulier als in n8n, met dezelfde handmatige velden.</p></div></div>
