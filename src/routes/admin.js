@@ -289,7 +289,7 @@ router.post('/rapport-start', requireAdmin, async (req, res) => {
 router.post('/rapport-pakket', requireAdmin, async (req, res) => {
   try {
     const b = req.body || {};
-    res.json(await pakket.maakPakket({ klant: b.klant, jaar: b.jaar, maand: b.maand, context: b.context, actiepunten: b.actiepunten, opties: b.opties, rapportTekst: b.rapportTekst, rapportCijfers: b.rapportCijfers }));
+    res.json(await pakket.maakPakket({ klant: b.klant, jaar: b.jaar, maand: b.maand, context: b.context, actiepunten: b.actiepunten, opties: b.opties, rapportTekst: b.rapportTekst, rapportCijfers: b.rapportCijfers, verloopCijfers: b.verloopCijfers }));
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
@@ -330,10 +330,18 @@ router.post('/rapport-lees', requireAdmin, async (req, res) => {
     let cijfers = {};
     const maand = Number(req.body.maand);
     if (maand >= 1 && maand <= 12 && /\.docx$/i.test(filename)) { try { cijfers = await pakket.leesRapportCijfers(buffer, maand); } catch (err) { cijfers = {}; } }
+    // Het rapport toont ook de twee maanden ervoor. Die gebruikt het pakket in het verloop per kanaal.
+    const verloopCijfers = {};
+    if (maand >= 1 && maand <= 12 && /\.docx$/i.test(filename)) {
+      for (const terug of [1, 2]) {
+        const m = ((maand - 1 - terug + 12) % 12) + 1;
+        try { verloopCijfers[m] = await pakket.leesRapportCijfers(buffer, m); } catch (err) { /* dan telt de maanddata */ }
+      }
+    }
     let nextSteps = [];
     if (/\.docx$/i.test(filename)) { try { nextSteps = await pakket.haalNextStepsDocx(buffer); } catch (err) { nextSteps = []; } }
     if (!nextSteps.length) nextSteps = pakket.haalNextSteps(tekst);
-    res.json({ tekst, nextSteps, cijfers });
+    res.json({ tekst, nextSteps, cijfers, verloopCijfers });
   } catch (err) {
     res.status(400).json({ error: err.message });
   }

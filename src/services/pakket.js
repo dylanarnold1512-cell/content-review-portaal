@@ -830,6 +830,89 @@ function sectieMaandverloop(exG) {
   return regels;
 }
 
+// Verloop per kanaal: de totalen van maximaal zes maanden uit Rapportage Maanddata, zodat de learnings op elkaar kunnen voortbouwen.
+// Voor de maanden die in het geuploade rapport staan gaat het rapport voor. Alle cijfers worden hier berekend, niets wordt geschat.
+const VERLOOP_MAANDEN = 6;
+const VERLOOP_KANALEN = [['googleAds', 'Google Ads'], ['bingAds', 'Bing Ads'], ['metaAds', 'Meta Ads'], ['linkedIn', 'LinkedIn Ads']];
+// Klanten waarvan Meta vanaf deze maand met linkklikken en een nieuwe telling in de maanddata staat. Oudere Meta maanden zijn daar niet mee te vergelijken.
+const META_VERGELIJKBAAR_VANAF = { SPAWW: '2026-09', Interfastfood: '2026-09', 'J. van Doorn': '2026-09' };
+
+const periodeSleutel = (p) => `${p.jaar}-${String(p.maand).padStart(2, '0')}`;
+
+function nieuwsteRij(rijen, klant, jaar, maand) {
+  return (rijen || []).filter((r) => r.klant === klant && Number(r.jaar) === jaar && Number(r.maand) === maand)
+    .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')) || Number(b.id || 0) - Number(a.id || 0))[0];
+}
+
+function leesData(rij) {
+  try { return rij ? JSON.parse(rij.data) : null; } catch (err) { return null; }
+}
+
+// Het rapport gaat per kanaal en per cijfer voor op de maanddata.
+function metRapport(data, cijfers) {
+  if (!cijfers || typeof cijfers !== 'object' || !Object.keys(cijfers).length) return data;
+  const uit = { ...(data || {}) };
+  Object.entries(cijfers).forEach(([k, v]) => { uit[k] = { ...(uit[k] || {}), ...v }; });
+  return uit;
+}
+
+// Cijfers die zijn opgehaald voordat de maand voorbij was, zijn mogelijk niet compleet.
+function voorEindeMaand(rij, p) {
+  const opgehaald = Date.parse((rij && (rij.createdAt || rij.updatedAt)) || '');
+  return Number.isFinite(opgehaald) && opgehaald < Date.UTC(p.jaar, p.maand, 1) - 2 * 3600000;
+}
+
+function sectieKanaalVerloop({ rijen, klant, jaar, maand, huidig, verloopCijfers }) {
+  const perioden = [{ jaar, maand }];
+  while (perioden.length < VERLOOP_MAANDEN) perioden.unshift(vorigePeriode(perioden[0].jaar, perioden[0].maand));
+  const maanden = perioden.map((p, i) => {
+    const dezeMaand = i === perioden.length - 1;
+    const rij = nieuwsteRij(rijen, klant, p.jaar, p.maand);
+    // Het rapport toont deze maand en de twee maanden ervoor.
+    const uitRapport = !dezeMaand && i >= perioden.length - 3 && verloopCijfers ? verloopCijfers[p.maand] : null;
+    return { p, data: dezeMaand ? huidig : metRapport(leesData(rij), uitRapport), onvolledig: !dezeMaand && voorEindeMaand(rij, p) };
+  });
+  const heeftCijfers = (k) => !!k && ['kosten', 'klikken', 'conversies'].some((v) => Number(k[v]) > 0);
+  const getalOf = (v, f, naam) => (v === undefined || v === null || v === '' || !Number.isFinite(Number(v)) ? `${naam} onbekend` : f(Number(v)));
+  const blokken = [];
+  let metaOuderWeggelaten = false;
+  let onvolledig = false;
+  VERLOOP_KANALEN.forEach(([sleutel, naam]) => {
+    let lijst = maanden.filter((m) => heeftCijfers(m.data && m.data[sleutel]));
+    // Zonder cijfers deze maand hoort het kanaal niet bij dit rapport.
+    if (!lijst.some((m) => m === maanden[maanden.length - 1])) return;
+    const vanaf = sleutel === 'metaAds' ? META_VERGELIJKBAAR_VANAF[klant] : null;
+    if (vanaf && periodeSleutel({ jaar, maand }) >= vanaf) {
+      const over = lijst.filter((m) => periodeSleutel(m.p) >= vanaf);
+      if (over.length < lijst.length) metaOuderWeggelaten = true;
+      lijst = over;
+    }
+    if (lijst.length < 2) return;
+    blokken.push('', naam);
+    lijst.forEach((m) => {
+      const k = m.data[sleutel];
+      const kosten = getalOf(k.kosten, euro, 'kosten');
+      const delen = [
+        kosten.endsWith('onbekend') ? kosten : `${kosten} kosten`,
+        getalOf(k.klikken, (v) => `${getal(v)} klikken`, 'klikken'),
+        getalOf(k.conversies, (v) => `${conv(v)} conversies`, 'conversies')
+      ];
+      if (Number(k.conversies) > 0 && Number(k.kosten) > 0) delen.push(`${euro(Number(k.kosten) / Number(k.conversies))} per conversie`);
+      if (m.onvolledig) onvolledig = true;
+      blokken.push(`${MAANDEN[m.p.maand - 1]} ${m.p.jaar}${m.onvolledig ? ' (opgehaald voor het einde van de maand)' : ''}: ${delen.join(', ')}`);
+    });
+  });
+  if (!blokken.length) return null;
+  const regels = [
+    `VERLOOP PER KANAAL (totalen van maximaal ${VERLOOP_MAANDEN} maanden, volgens de rapportages)`,
+    'Gebruik dit om te zien of iets deze maand nieuw is, al langer loopt of een uitschieter is. Noem het verloop alleen als het iets verklaart over deze maand en som de maanden niet op. Gaat het om een verschil dat deze cijfers niet verklaren, bedenk dan geen oorzaak.',
+    'Staat een maand er niet bij, dan zijn er geen cijfers. Zeg daar niets over.'
+  ];
+  if (metaOuderWeggelaten) regels.push('Meta maanden van voor september 2026 zijn weggelaten, omdat die anders zijn geteld. Vergelijk Meta niet met oudere rapportages.');
+  if (onvolledig) regels.push('Een maand die voor het einde van de maand is opgehaald, is mogelijk niet compleet. Trek daar geen conclusie uit.');
+  return [...regels, ...blokken];
+}
+
 // Namen van locaties ophalen in een tweede aanroep (de eerste geeft alleen codes).
 async function haalGeoNamen({ klant, jaar, maand }, extra) {
   const exG = extra && extra.google;
@@ -858,7 +941,7 @@ async function haalGeoNamen({ klant, jaar, maand }, extra) {
   return extra;
 }
 
-function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, opdracht, kop, voorSecties, naSecties, zonderActiepunten, kanttekeningen }) {
+function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, opdracht, kop, voorSecties, naSecties, zonderActiepunten, kanttekeningen, verloop }) {
   const opt = opties || {};
   const o = new Proxy({}, { get: (_, k) => opt[k] !== false });
   const ex = (verdieping && verdieping.extra) || {};
@@ -876,6 +959,7 @@ function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, optie
   delen.push(opdracht || OPDRACHT);
   delen.push(['CONTEXT VAN DYLAN', context && String(context).trim() ? String(context).trim() : 'Geen extra context aangegeven.']);
   (voorSecties || []).forEach((x) => { if (x) delen.push(x); });
+  if (verloop) delen.push(verloop);
   if (!zonderActiepunten) delen.push(sectieActiepunten(actiepunten));
   if (rapportTekst) { const rp = sectieRapport(rapportTekst); if (rp) delen.push(rp); }
   if (g) {
@@ -969,21 +1053,16 @@ async function schrijfConcept(pakketTekst) {
   }
 }
 
-async function maakPakket({ klant, jaar, maand, context, actiepunten, opties, rapportTekst, rapportCijfers }) {
+async function maakPakket({ klant, jaar, maand, context, actiepunten, opties, rapportTekst, rapportCijfers, verloopCijfers }) {
   klant = String(klant || '').trim();
   jaar = Number(jaar); maand = Number(maand);
   if (!klant) throw new Error('Kies een klant.');
   if (!(maand >= 1 && maand <= 12) || !(jaar >= 2024 && jaar <= 2100)) throw new Error('Maand of jaar klopt niet.');
   const [verdieping, extra, rijen] = await Promise.all([haalVerdieping({ klant, jaar, maand }), haalExtra({ klant, jaar, maand }), alleRijen(MAANDDATA_TABLE_ID).catch(() => [])]);
   verdieping.extra = await haalGeoNamen({ klant, jaar, maand }, extra);
-  const rij = rijen.filter((r) => r.klant === klant && Number(r.jaar) === jaar && Number(r.maand) === maand).sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
-  let rapportData = null;
-  try { rapportData = rij ? JSON.parse(rij.data) : null; } catch (err) { /* geen json */ }
-  if (rapportCijfers && typeof rapportCijfers === 'object' && Object.keys(rapportCijfers).length) {
-    rapportData = rapportData || {};
-    Object.entries(rapportCijfers).forEach(([k, v]) => { rapportData[k] = { ...(rapportData[k] || {}), ...v }; });
-  }
-  let tekst = bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst });
+  const rapportData = metRapport(leesData(nieuwsteRij(rijen, klant, jaar, maand)), rapportCijfers);
+  const verloop = sectieKanaalVerloop({ rijen, klant, jaar, maand, huidig: rapportData, verloopCijfers });
+  let tekst = bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, verloop });
   const concept = await schrijfConcept(tekst);
   tekst += `\n\n${CONCEPT_KOP.join('\n')}\n${concept.tekst || `Geen concept meegegeven. ${concept.reden}`}`;
   return { tekst, bestandsnaam: `Learningspakket ${klant} ${jaar}-${String(maand).padStart(2, '0')}.txt`, rapportAanwezig: !!rapportData || !!(rapportTekst && String(rapportTekst).trim()), conceptGeschreven: !!concept.tekst, conceptReden: concept.reden };
@@ -1018,4 +1097,4 @@ async function haalVerdieping({ klant, jaar, maand }) {
   return data;
 }
 
-module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, OPDRACHT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
+module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, sectieKanaalVerloop, OPDRACHT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
