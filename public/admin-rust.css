@@ -72,3 +72,21 @@
 @media (max-width: 900px) {
   #adminApp :is(.ck-kaart, .ck-kpi, .p-kaart, .p-kerncijfers, .proposal-card, .rs-kaart) { border-radius: 18px; }
 }
+
+/* Rapportages in een keer: zelfde look als het scherm Rapportages */
+#adminApp #viewRapportbulk .rs-kaart { max-width: none; padding: 24px; }
+#adminApp #viewRapportbulk .rs-tab { border-radius: 99px; background: rgba(255, 255, 255, 0.74); border-color: rgba(20, 20, 43, 0.1); }
+#adminApp #viewRapportbulk .rs-tab.actief { background: #14142b; color: #fff; border-color: #14142b; }
+#adminApp #viewRapportbulk button.primary {
+  display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; border: 0; border-radius: 99px; cursor: pointer;
+  background: var(--p-merk, #ff3951); color: #fff; font: inherit; font-size: 14px; font-weight: 600;
+}
+#adminApp #viewRapportbulk button.primary:hover { background: var(--p-merk-donker, #e0263e); }
+#adminApp #viewRapportbulk button.primary:disabled { opacity: 0.6; cursor: not-allowed; }
+#adminApp #viewRapportbulk #rbAlles, #adminApp #viewRapportbulk .rb-open {
+  height: 36px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(20, 20, 43, 0.14); background: #fff; color: #14142b; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#adminApp #viewRapportbulk #rbAlles:disabled, #adminApp #viewRapportbulk .rb-open:disabled { opacity: 0.6; cursor: not-allowed; }
+#adminApp #viewRapportbulk .rs-veld select, #adminApp #viewRapportbulk .rs-veld input:not([type="checkbox"]) {
+  border: 1px solid rgba(20, 20, 43, 0.12); border-radius: 10px; background: rgba(255, 255, 255, 0.9);
+}
