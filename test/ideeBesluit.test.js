@@ -19,7 +19,12 @@ class NepClient {
     this.databases = {
       retrieve: async () => { if (nep.schemaFout) throw new Error('geen rechten'); return { properties: nep.schema }; },
       update: async (arg) => { nep.schemaUpdates.push(arg); return {}; },
-      query: async () => ({ results: Object.values(nep.paginas), has_more: false })
+      // Geeft net als Notion hooguit 100 rijen per keer terug en filtert op status.
+      query: async ({ filter, page_size = 100, start_cursor } = {}) => {
+        const alle = Object.values(nep.paginas).filter((p) => !filter || p.properties.Status.select.name === filter.select.equals);
+        const van = Number(start_cursor || 0);
+        return { results: alle.slice(van, van + page_size), has_more: van + page_size < alle.length, next_cursor: String(van + page_size) };
+      }
     };
   }
 }
@@ -43,15 +48,36 @@ function pagina(id, { datum = '2026-12-21', slug = 'een-slug', vanKlant, status 
 }
 function schoon() { Object.assign(nep, { paginas: {}, updates: [], gemaakt: [], schema: {}, schemaUpdates: [], schemaFout: false }); }
 
-test('elke klant met een blogdatabase heeft een slug veld, anders zijn ideeën onzichtbaar', () => {
+test('elke klant met een blogdatabase heeft een slug veld, anders kan geen idee worden goedgekeurd', () => {
   for (const c of clients.filter((x) => x.databaseId)) assert.equal(c.fields.slug, 'Slug', c.naam);
 });
 
-test('PPExport ideeën met slug staan in de lijst voor de cockpit', async () => {
-  schoon(); pagina('a'); pagina('b', { slug: '' });
-  const lijst = await notion.listIdeaProposals('ppe');
-  assert.deepEqual(lijst.map((i) => i.id), ['a']);
-  assert.equal(lijst[0].vanKlant, false);
+test('de cockpit toont bij elke klant precies de ideeën die de klant in zijn portaal ziet', async () => {
+  for (const c of clients.filter((x) => x.databaseId)) {
+    schoon(); pagina('vol'); pagina('leeg', { slug: '' }); pagina('klant', { slug: '', vanKlant: true, datum: '' }); pagina('gepland', { status: 'Gepland' });
+    const portaal = (await notion.listItems(c.id)).filter((i) => i.status === c.statusValues.idea).map((i) => i.id);
+    const cockpit = (await notion.listIdeaProposals(c.id)).map((i) => i.id);
+    assert.deepEqual(cockpit, ['vol', 'leeg', 'klant'], c.naam);
+    assert.deepEqual(cockpit, portaal, c.naam);
+  }
+});
+
+test('ook na 100 rijen blijven portaal en cockpit gelijk', async () => {
+  schoon();
+  for (let i = 0; i < 130; i++) pagina('g' + i, { status: 'Gepubliceerd' });
+  for (let i = 0; i < 120; i++) pagina('i' + i);
+  assert.equal((await notion.listItems('roots')).length, 250);
+  assert.equal((await notion.listIdeaProposals('roots')).length, 120);
+});
+
+test('een klant zonder blogdatabase geeft een lege lijst en geen fout', async () => {
+  for (const c of clients.filter((x) => !x.databaseId)) assert.deepEqual(await notion.listIdeaProposals(c.id), [], c.naam);
+});
+
+test('alleen bij PPExport staat erbij dat je zelf moet aanvullen', async () => {
+  schoon(); pagina('a', { slug: '' });
+  assert.equal((await notion.listIdeaProposals('ppe'))[0].zelfAanvullen, true);
+  assert.equal((await notion.listIdeaProposals('roots'))[0].zelfAanvullen, false);
 });
 
 test('goedkeuren zet PPExport op In generatie en andere klanten op Gepland', async () => {
@@ -82,14 +108,14 @@ test('goedkeuren zonder datum, met een oude datum of met vandaag kan niet', asyn
   assert.equal(nep.updates.length, 1);
 });
 
-test('bij PPExport is een niet aangevuld idee van de klant wel zichtbaar, bij anderen niet', async () => {
-  schoon(); pagina('a', { slug: '', vanKlant: true }); pagina('b', { slug: '' });
-  assert.deepEqual((await notion.listIdeaProposals('ppe')).map((i) => i.id), ['a']);
-  assert.deepEqual((await notion.listIdeaProposals('roots')).map((i) => i.id), []);
+test('een idee dat nog niet is aangevuld kan niet worden goedgekeurd', async () => {
+  schoon(); pagina('leeg', { slug: '' });
+  for (const id of ['ppe', 'roots']) await assert.rejects(notion.decideIdeaProposal(id, 'leeg', 'approve', NU), (e) => e.status === 400 && /nog niet aangevuld/.test(e.message));
+  assert.equal(nep.updates.length, 0);
 });
 
 test('afwijzen kan altijd', async () => {
-  schoon(); pagina('geen', { datum: '' });
+  schoon(); pagina('geen', { datum: '', slug: '' });
   const r = await notion.decideIdeaProposal('roots', 'geen', 'reject', NU);
   assert.equal(r.item.status, 'Afgewezen');
 });

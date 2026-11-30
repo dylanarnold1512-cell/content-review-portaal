@@ -116,12 +116,12 @@ const clients = [
       wordpressPostId: 'WordPress Post ID',
       liveUrl: 'URL',
       mainKeyword: 'Hoofdkeyword',
-      // Zonder slug verdwijnen de ideeën uit de cockpit (zie listIdeaProposals).
+      // Zonder slug kan een idee niet worden goedgekeurd (zie decideIdeaProposal).
       slug: 'Slug'
     },
     // De blogworkflow van PPExport pakt alleen "In generatie" op, niet "Gepland".
     ideaApprovedStatus: 'In generatie',
-    // PPExport heeft geen idee verrijking in n8n. Ideeën van de klant moeten dus ook zonder slug zichtbaar zijn.
+    // PPExport heeft geen idee verrijking in n8n. Zoekwoorden en slug van een nieuw idee vul je zelf in Notion in.
     ideasWithoutEnrichment: true,
     // Statuswaarden zoals ze echt in Notion staan (bijgewerkt op 25-08-2026:
     // "Review" hernoemd naar "Ter review", "Goedgekeurd"/"Afgewezen" toegevoegd).
