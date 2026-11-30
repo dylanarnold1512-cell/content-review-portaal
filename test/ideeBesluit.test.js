@@ -1,0 +1,120 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const Module = require('node:module');
+
+// Nagemaakte Notion koppeling, zodat er niets echt wordt gelezen of geschreven.
+const nep = { paginas: {}, updates: [], gemaakt: [], schema: {}, schemaUpdates: [], schemaFout: false };
+class NepClient {
+  constructor() {
+    this.pages = {
+      retrieve: async ({ page_id }) => nep.paginas[page_id],
+      update: async ({ page_id, properties }) => {
+        nep.updates.push({ page_id, properties });
+        const p = nep.paginas[page_id];
+        p.properties.Status = { type: 'select', select: { name: properties.Status.select.name } };
+        return p;
+      },
+      create: async (arg) => { nep.gemaakt.push(arg); return { id: 'nieuw' }; }
+    };
+    this.databases = {
+      retrieve: async () => { if (nep.schemaFout) throw new Error('geen rechten'); return { properties: nep.schema }; },
+      update: async (arg) => { nep.schemaUpdates.push(arg); return {}; },
+      query: async () => ({ results: Object.values(nep.paginas), has_more: false })
+    };
+  }
+}
+const laad = Module._load;
+Module._load = function (naam, ...rest) { return naam === '@notionhq/client' ? { Client: NepClient } : laad.call(this, naam, ...rest); };
+for (const n of ['PPE', 'TBG', 'BASECAMP', 'HIRS', 'SCHUIJT', 'ROOTS']) process.env[`NOTION_TOKEN_${n}`] = 'test';
+const notion = require('../src/services/notion');
+const { clients } = require('../src/config/clients');
+Module._load = laad;
+
+const NU = new Date('2026-12-01T10:00:00Z');
+function pagina(id, { datum = '2026-12-21', slug = 'een-slug', vanKlant, status = 'Idee' } = {}) {
+  const properties = {
+    Titel: { type: 'title', title: [{ plain_text: 'Titel ' + id }] },
+    Status: { type: 'select', select: { name: status } },
+    Slug: { type: 'rich_text', rich_text: slug ? [{ plain_text: slug }] : [] },
+    Publicatiedatum: { type: 'date', date: datum ? { start: datum } : null }
+  };
+  if (vanKlant !== undefined) properties['Idee van klant'] = { type: 'checkbox', checkbox: vanKlant };
+  nep.paginas[id] = { id, properties, created_time: '2026-11-01T00:00:00.000Z' };
+}
+function schoon() { Object.assign(nep, { paginas: {}, updates: [], gemaakt: [], schema: {}, schemaUpdates: [], schemaFout: false }); }
+
+test('elke klant met een blogdatabase heeft een slug veld, anders zijn ideeën onzichtbaar', () => {
+  for (const c of clients.filter((x) => x.databaseId)) assert.equal(c.fields.slug, 'Slug', c.naam);
+});
+
+test('PPExport ideeën met slug staan in de lijst voor de cockpit', async () => {
+  schoon(); pagina('a'); pagina('b', { slug: '' });
+  const lijst = await notion.listIdeaProposals('ppe');
+  assert.deepEqual(lijst.map((i) => i.id), ['a']);
+  assert.equal(lijst[0].vanKlant, false);
+});
+
+test('goedkeuren zet PPExport op In generatie en andere klanten op Gepland', async () => {
+  schoon(); pagina('a'); pagina('b');
+  const ppe = await notion.decideIdeaProposal('ppe', 'a', 'approve', NU);
+  const tbg = await notion.decideIdeaProposal('trockenblumengrosshandel', 'b', 'approve', NU);
+  assert.equal(ppe.item.status, 'In generatie');
+  assert.equal(tbg.item.status, 'Gepland');
+  assert.equal(ppe.veranderd, true);
+});
+
+test('alleen een aangevinkt idee telt als idee van de klant', async () => {
+  schoon(); pagina('a', { vanKlant: true }); pagina('b', { vanKlant: false }); pagina('c');
+  for (const [id, verwacht] of [['a', true], ['b', false], ['c', false]]) {
+    const r = await notion.decideIdeaProposal('schuijt-klussenbedrijf', id, 'approve', NU);
+    assert.equal(r.item.vanKlant, verwacht, id);
+  }
+});
+
+test('goedkeuren zonder datum, met een oude datum of met vandaag kan niet', async () => {
+  schoon(); pagina('geen', { datum: '' }); pagina('oud', { datum: '2026-11-30' }); pagina('vandaag', { datum: '2026-12-01' });
+  await assert.rejects(notion.decideIdeaProposal('roots', 'geen', 'approve', NU), (e) => e.status === 400 && /nog geen publicatiedatum/.test(e.message));
+  await assert.rejects(notion.decideIdeaProposal('roots', 'oud', 'approve', NU), /in het verleden/);
+  await assert.rejects(notion.decideIdeaProposal('roots', 'vandaag', 'approve', NU), /vandaag/);
+  assert.equal(nep.updates.length, 0);
+  pagina('morgen', { datum: '2026-12-02' });
+  await notion.decideIdeaProposal('roots', 'morgen', 'approve', NU);
+  assert.equal(nep.updates.length, 1);
+});
+
+test('bij PPExport is een niet aangevuld idee van de klant wel zichtbaar, bij anderen niet', async () => {
+  schoon(); pagina('a', { slug: '', vanKlant: true }); pagina('b', { slug: '' });
+  assert.deepEqual((await notion.listIdeaProposals('ppe')).map((i) => i.id), ['a']);
+  assert.deepEqual((await notion.listIdeaProposals('roots')).map((i) => i.id), []);
+});
+
+test('afwijzen kan altijd', async () => {
+  schoon(); pagina('geen', { datum: '' });
+  const r = await notion.decideIdeaProposal('roots', 'geen', 'reject', NU);
+  assert.equal(r.item.status, 'Afgewezen');
+});
+
+test('dubbel klikken verandert niets, ook niet na de publicatiedatum', async () => {
+  schoon(); pagina('a', { status: 'Gepland', datum: '2026-11-01' });
+  const r = await notion.decideIdeaProposal('roots', 'a', 'approve', NU);
+  assert.equal(r.veranderd, false);
+});
+
+test('een idee van de klant krijgt het vakje, en het vakje wordt zo nodig gemaakt', async () => {
+  schoon();
+  await notion.createIdea('roots', { titel: 'Nieuw' });
+  assert.equal(nep.schemaUpdates.length, 1);
+  assert.deepEqual(nep.gemaakt[0].properties['Idee van klant'], { checkbox: true });
+  schoon(); nep.schema = { 'Idee van klant': { type: 'checkbox' } };
+  await notion.createIdea('roots', { titel: 'Nieuw' });
+  assert.equal(nep.schemaUpdates.length, 0);
+  assert.deepEqual(nep.gemaakt[0].properties['Idee van klant'], { checkbox: true });
+});
+
+test('lukt het vakje niet, dan wordt het idee toch opgeslagen', async () => {
+  schoon(); nep.schemaFout = true;
+  const fout = console.error; console.error = () => {};
+  try { await notion.createIdea('roots', { titel: 'Nieuw' }); } finally { console.error = fout; }
+  assert.equal(nep.gemaakt.length, 1);
+  assert.equal('Idee van klant' in nep.gemaakt[0].properties, false);
+});

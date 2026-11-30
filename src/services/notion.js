@@ -40,10 +40,16 @@ function readProperty(page, propName) {
       return prop.url || '';
     case 'number':
       return typeof prop.number === 'number' ? prop.number : null;
+    case 'checkbox':
+      return Boolean(prop.checkbox);
     default:
       return '';
   }
 }
+
+// Aankruisvakje in Notion dat zegt dat de klant het idee zelf heeft aangedragen. Alleen dan krijgt de klant bij
+// goedkeuren een mail. Onze eigen onderwerpen (topic generators) hebben dit vakje niet aan.
+const KLANTIDEE_VELD = 'Idee van klant';
 
 function summarizePage(page, fields) {
   return {
@@ -77,7 +83,8 @@ function summarizePage(page, fields) {
     keywordBron: readProperty(page, fields.keywordSource || 'Keyword bron'),
     controle: readProperty(page, fields.check || 'Controle'),
     verrijktOp: readProperty(page, fields.enrichedOn || 'Verrijkt op'),
-    gemaaktOp: page.created_time || ''
+    gemaaktOp: page.created_time || '',
+    vanKlant: readProperty(page, fields.clientIdea || KLANTIDEE_VELD) === true
   };
 }
 
@@ -194,6 +201,22 @@ async function rejectItem(clientId, pageId, feedback) {
   });
 }
 
+// Zorgt dat het vakje "Idee van klant" bestaat en geeft de naam terug. Een nieuwe klant database hoeft het dus niet
+// vooraf te hebben. Lukt het niet, dan wordt het idee gewoon zonder vakje opgeslagen (en volgt er later geen mail).
+async function klantIdeeVeld(notion, config) {
+  const naam = config.fields.clientIdea || KLANTIDEE_VELD;
+  try {
+    const db = await notion.databases.retrieve({ database_id: config.databaseId });
+    const bestaand = db.properties?.[naam];
+    if (bestaand) return bestaand.type === 'checkbox' ? naam : '';
+    await notion.databases.update({ database_id: config.databaseId, properties: { [naam]: { checkbox: {} } } });
+    return naam;
+  } catch (err) {
+    console.error(`Vakje "${naam}" niet beschikbaar voor ${config.naam}:`, err.message);
+    return '';
+  }
+}
+
 // Nieuw blogidee van de klant zelf: maakt een nieuwe pagina aan in de
 // contentplanning met status "Idee", zodat het gewoon in de normale
 // planningsflow terechtkomt (net als elk ander idee dat wij zelf aandragen).
@@ -214,6 +237,8 @@ async function createIdea(clientId, { titel, hoofdkeyword, toelichting }) {
       rich_text: [{ text: { content: toelichting.slice(0, 2000) } }]
     };
   }
+  const vakje = await klantIdeeVeld(notion, config);
+  if (vakje) properties[vakje] = { checkbox: true };
   const page = await notion.pages.create({
     parent: { database_id: config.databaseId },
     properties
@@ -221,10 +246,9 @@ async function createIdea(clientId, { titel, hoofdkeyword, toelichting }) {
   return { id: page.id };
 }
 
-// Admin-kant: ideeën die de idee-verrijkingsworkflow al heeft aangevuld met
-// keyword/cluster/slug/SEO-teksten en publicatiedatum, en die dus klaarstaan
-// voor Dylans ja/nee. Status staat nog op "Idee" — Slug ingevuld is het
-// signaal dat de verrijking is gebeurd (zie de n8n-workflow).
+// Admin-kant: ideeën die klaarstaan voor Dylans ja/nee, van de klant (aangevuld door de idee-verrijking) of van
+// een topic generator. Status staat nog op "Idee". Slug ingevuld is het signaal dat het idee compleet is. Elke klant
+// moet dus fields.slug hebben in clients.js, anders blijft deze lijst leeg.
 async function listIdeaProposals(clientId) {
   const config = getClient(clientId);
   const notion = getNotionClient(clientId);
@@ -235,7 +259,8 @@ async function listIdeaProposals(clientId) {
   });
   const ideeen = res.results
     .map((page) => summarizePage(page, config.fields))
-    .filter((item) => item.slug);
+    // Zonder automatische aanvulling krijgt een idee van de klant nooit vanzelf een slug. Toon het dan toch.
+    .filter((item) => item.slug || (config.ideasWithoutEnrichment && item.vanKlant));
   if (!ideeen.length) return ideeen;
 
   // Dubbelingencontrole: vergelijk met alle andere rijen (gepland, gepubliceerd, andere ideeën).
@@ -251,16 +276,28 @@ async function listIdeaProposals(clientId) {
   }
 }
 
-// decision: 'approve' zet 'm op Gepland (loopt gewoon de bestaande planning
-// in), 'reject' zet 'm op Afgewezen. Geeft het bijgewerkte item terug en of de
-// status echt veranderde (dubbel klikken verandert niets).
-async function decideIdeaProposal(clientId, pageId, decision) {
+// decision: 'approve' zet 'm op de status die de blogworkflow van deze klant oppakt (meestal Gepland, bij PPExport
+// In generatie), 'reject' zet 'm op Afgewezen. Geeft het bijgewerkte item terug en of de status echt veranderde
+// (dubbel klikken verandert niets). Goedkeuren kan alleen met een publicatiedatum na vandaag: de blogworkflow pakt
+// alleen de datum van die dag op en draait 's ochtends, dus anders wordt de blog mogelijk nooit geschreven.
+async function decideIdeaProposal(clientId, pageId, decision, nu = new Date()) {
   const config = getClient(clientId);
   const notion = getNotionClient(clientId);
-  const statusValue = decision === 'approve' ? config.statusValues.planned : config.statusValues.rejected;
+  const goedgekeurd = config.ideaApprovedStatus || config.statusValues.planned;
+  const statusValue = decision === 'approve' ? goedgekeurd : config.statusValues.rejected;
   if (!statusValue) throw new Error(`Geen statuswaarde geconfigureerd voor "${decision}" bij klant "${clientId}".`);
   const voor = await notion.pages.retrieve({ page_id: pageId });
   const vorigeStatus = readProperty(voor, config.fields.status);
+  if (decision === 'approve' && vorigeStatus === config.statusValues.idea) {
+    const datum = String(readProperty(voor, config.fields.publishDate) || '').slice(0, 10);
+    const vandaag = nu.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+    if (!datum || datum <= vandaag) {
+      const wat = !datum ? 'nog geen publicatiedatum' : datum === vandaag ? 'vandaag als publicatiedatum' : 'een publicatiedatum in het verleden';
+      const fout = new Error(`Dit idee heeft ${wat}. Zet eerst een latere datum in Notion, anders wordt de blog niet geschreven.`);
+      fout.status = 400;
+      throw fout;
+    }
+  }
   const page = await notion.pages.update({
     page_id: pageId,
     properties: {
