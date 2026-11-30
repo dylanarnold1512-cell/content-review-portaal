@@ -14,6 +14,7 @@ const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const cockpitService = require('../services/cockpit');
 const rapportStart = require('../services/rapportStart');
 const rapportBulk = require('../services/rapportBulk');
+const rapportKlanten = require('../services/rapportKlanten');
 const pakket = require('../services/pakket');
 const mailPakket = require('../services/mailPakket');
 const aiFaq = require('../services/aiFaq');
@@ -287,10 +288,20 @@ router.post('/rapport-start', requireAdmin, async (req, res) => {
 });
 
 // Paid Ads: alle klanten van een organisatie in een keer starten (Render eerst wakker, daarna een voor een).
-router.post('/rapport-bulk', requireAdmin, (req, res) => {
+router.get('/rapport-bulk/config', requireAdmin, async (req, res) => {
+  try {
+    const { klanten, bron } = await rapportKlanten.klantenPerOrganisatie();
+    const organisaties = rapportStart.configVoorScherm().map((o) => ({ ...o, klanten: klanten[o.id] || o.klanten }));
+    res.json({ organisaties, bron, meldingen: await rapportKlanten.controle(klanten) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+router.post('/rapport-bulk', requireAdmin, async (req, res) => {
   try {
     const b = req.body || {};
-    const { job } = rapportBulk.startBulk({ organisatieId: b.organisatieId, maand: b.maand, jaar: b.jaar, rijen: b.rijen });
+    const { klanten } = await rapportKlanten.klantenPerOrganisatie();
+    const { job } = rapportBulk.startBulk({ organisatieId: b.organisatieId, maand: b.maand, jaar: b.jaar, rijen: b.rijen, toegestaneKlanten: klanten[b.organisatieId] });
     res.json({ job });
   } catch (err) {
     res.status(400).json({ error: err.message });

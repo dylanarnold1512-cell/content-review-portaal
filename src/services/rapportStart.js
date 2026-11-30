@@ -74,9 +74,9 @@ async function n8nTabel(pad, opties) {
   return data;
 }
 
-async function start({ organisatieId, klant, maand, jaar, velden, notities }) {
+async function start({ organisatieId, klant, maand, jaar, velden, notities, toegestaneKlanten }) {
   const org = zoekOrganisatie(organisatieId);
-  if (!org.klanten.includes(klant)) throw new Error('Kies een klant uit de lijst.');
+  if (!org.klanten.includes(klant) && !(Array.isArray(toegestaneKlanten) && toegestaneKlanten.includes(klant))) throw new Error('Kies een klant uit de lijst.');
   const standaard = vorigeMaand(new Date());
   const m = Number(maand) || standaard.maand;
   const j = Number(jaar) || standaard.jaar;

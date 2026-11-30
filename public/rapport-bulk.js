@@ -5,7 +5,7 @@
   const e = (t) => escapeHtmlAdmin(String(t === undefined || t === null ? '' : t));
   const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
   const STATUS = { wacht: ['Wacht', 'p-pil-neutraal'], bezig: ['Bezig', 'p-pil-let-op'], gestart: ['Gestart', 'p-pil-goed'], fout: ['Fout', 'p-pil-fout'] };
-  const staat = { config: null, org: '', maand: 0, jaar: 0, rijen: {}, open: {}, job: null, timer: null, bezig: false, melding: null };
+  const staat = { config: null, meldingen: [], org: '', maand: 0, jaar: 0, rijen: {}, open: {}, job: null, timer: null, bezig: false, melding: null };
 
   const sleutel = () => `rapportBulk:${staat.org}:${staat.jaar}-${staat.maand}`;
 
@@ -78,6 +78,7 @@
           <label class="rs-veld"><span>Maand</span><select id="rbMaand"${lopend() ? ' disabled' : ''}>${MAANDEN.map((m, i) => `<option value="${i + 1}"${i + 1 === staat.maand ? ' selected' : ''}>${e(m)}</option>`).join('')}</select></label>
           <label class="rs-veld"><span>Jaar</span><select id="rbJaar"${lopend() ? ' disabled' : ''}>${jaren.map((j) => `<option value="${j}"${j === staat.jaar ? ' selected' : ''}>${j}</option>`).join('')}</select></label>
         </div>
+        ${staat.meldingen.filter((t) => t.startsWith(org.naam + ':')).map((t) => `<p class="rs-fout" role="alert">${e(t)}</p>`).join('')}
         <p class="rs-hint">Ingevulde cijfers blijven bewaard in deze browser, per organisatie en maand. Er wordt pas iets gestart als je op de knop drukt.</p>
         <div class="rb-lijst">${org.klanten.map((k) => rijHtml(org, k)).join('')}</div>
         <div class="rs-acties">
@@ -152,7 +153,9 @@
     if (!staat.config) {
       root.innerHTML = '<div class="p-pagina"><p class="rs-hint">Laden</p></div>';
       try {
-        staat.config = (await adminApi('/rapport-start/config')).organisaties;
+        const c = await adminApi('/rapport-bulk/config');
+        staat.config = c.organisaties;
+        staat.meldingen = c.meldingen || [];
       } catch (err) {
         root.innerHTML = `<div class="p-pagina"><p class="rs-fout">${e(err.message)}</p></div>`;
         return;

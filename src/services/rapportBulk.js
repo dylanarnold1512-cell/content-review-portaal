@@ -31,7 +31,7 @@ async function maakRenderWakker(opties) {
 function nieuweJob(org, maand, jaar, rijen) {
   const id = `bulk-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
   return {
-    id, organisatie: org.id, naam: org.naam, maand, jaar, gestart: new Date().toISOString(),
+    id, organisatie: org.id, naam: org.naam, maand, jaar, toegestaan: rijen.map((r) => r.klant), gestart: new Date().toISOString(),
     status: 'bezig', fase: org.id === 'excel' ? 'starten' : 'render', fout: null,
     items: rijen.map((r) => ({ klant: r.klant, status: 'wacht', fout: null, velden: r.velden || {} }))
   };
@@ -53,7 +53,7 @@ async function draai(job, deps) {
       const item = job.items[i];
       item.status = 'bezig';
       try {
-        await d.start({ organisatieId: job.organisatie, klant: item.klant, maand: job.maand, jaar: job.jaar, velden: item.velden, notities: '' });
+        await d.start({ organisatieId: job.organisatie, klant: item.klant, maand: job.maand, jaar: job.jaar, velden: item.velden, notities: '', toegestaneKlanten: job.toegestaan });
         item.status = 'gestart';
       } catch (err) {
         item.status = 'fout';
@@ -73,7 +73,7 @@ async function draai(job, deps) {
 }
 
 // rijen: [{ klant, velden: { label: waarde } }]. Geeft meteen de job terug, de voortgang volgt via getJob.
-function startBulk({ organisatieId, maand, jaar, rijen }, deps) {
+function startBulk({ organisatieId, maand, jaar, rijen, toegestaneKlanten }, deps) {
   const org = ORGANISATIES.find((o) => o.id === organisatieId);
   if (!org) throw new Error('Onbekende organisatie.');
   if (actief) throw new Error('Er loopt al een start voor meerdere klanten. Wacht tot die klaar is.');
@@ -83,9 +83,10 @@ function startBulk({ organisatieId, maand, jaar, rijen }, deps) {
   const lijst = Array.isArray(rijen) ? rijen : [];
   if (!lijst.length) throw new Error('Kies minstens een klant.');
   if (lijst.length > MAX_KLANTEN) throw new Error(`Maximaal ${MAX_KLANTEN} klanten per keer.`);
+  const toegestaan = Array.isArray(toegestaneKlanten) && toegestaneKlanten.length ? toegestaneKlanten : org.klanten;
   const gezien = new Set();
   lijst.forEach((r) => {
-    if (!r || !org.klanten.includes(r.klant)) throw new Error(`Onbekende klant bij ${org.naam}: ${r && r.klant}`);
+    if (!r || !toegestaan.includes(r.klant)) throw new Error(`Onbekende klant bij ${org.naam}: ${r && r.klant}`);
     if (gezien.has(r.klant)) throw new Error(`${r.klant} staat dubbel in de lijst.`);
     gezien.add(r.klant);
   });
