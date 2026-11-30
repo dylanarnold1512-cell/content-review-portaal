@@ -54,7 +54,7 @@ const KLANT_TABS = [
   { id: 'instellingen', titel: 'Instellingen' },
   { id: 'onboarding', titel: 'Onboarding' }
 ];
-const VIEW_TITELS = { cockpit: 'Cockpit', klanten: 'Klanten', nieuw: 'Nieuwe klant', ideeen: 'Ideeën', faq: 'FAQ logboek', rapportstart: 'Rapportages', backlog: 'Backlog', pagr: 'Pagr.', klant: 'Klant' };
+const VIEW_TITELS = { cockpit: 'Cockpit', klanten: 'Klanten', nieuw: 'Nieuwe klant', ideeen: 'Ideeën', faq: 'FAQ logboek', rapportstart: 'Rapportages', rapportbulk: 'Rapportages in een keer', backlog: 'Backlog', pagr: 'Pagr.', klant: 'Klant' };
 const PAGR_TABS = ['overzicht', 'werkplaats', 'nieuw', 'sjablonen', 'paginas', 'kloon', 'vervang', 'klantgegevens'];
 let huidig = { view: 'cockpit', klantId: '', tab: 'instellingen' };
 
@@ -65,7 +65,7 @@ function leesHash() {
     return { view: 'klant', klantId: delen[1], tab };
   }
   if (delen[0] === 'pagr') return { view: 'pagr', klantId: '', tab: PAGR_TABS.includes(delen[1]) ? delen[1] : 'overzicht' };
-  if (['cockpit', 'klanten', 'nieuw', 'ideeen', 'faq', 'rapportstart', 'backlog'].includes(delen[0])) return { view: delen[0], klantId: '', tab: 'instellingen' };
+  if (['cockpit', 'klanten', 'nieuw', 'ideeen', 'faq', 'rapportstart', 'rapportbulk', 'backlog'].includes(delen[0])) return { view: delen[0], klantId: '', tab: 'instellingen' };
   return { view: 'cockpit', klantId: '', tab: 'instellingen' };
 }
 
@@ -128,7 +128,7 @@ function toonScherm() {
   sluitMenu();
   const { view, klantId, tab } = huidig;
   const klant = zoekKlant(klantId);
-  ['Cockpit', 'Klanten', 'Klant', 'Ideeen', 'Faq', 'Nieuw', 'Pagr', 'Rapportstart', 'Backlog'].forEach((naam) => {
+  ['Cockpit', 'Klanten', 'Klant', 'Ideeen', 'Faq', 'Nieuw', 'Pagr', 'Rapportstart', 'Rapportbulk', 'Backlog'].forEach((naam) => {
     document.getElementById('view' + naam).classList.toggle('hidden', naam.toLowerCase() !== (view === 'klant' ? 'klant' : view));
   });
   document.querySelectorAll('#adminNav [data-view]').forEach((btn) => {
@@ -146,6 +146,7 @@ function toonScherm() {
   if (view === 'ideeen') renderIdeeenScherm();
   if (view === 'faq') renderFaqScherm();
   if (view === 'rapportstart' && window.renderRapportStart) window.renderRapportStart();
+  if (view === 'rapportbulk' && window.renderRapportBulk) window.renderRapportBulk();
   if (view === 'backlog' && window.renderBacklog) window.renderBacklog();
   if (view === 'nieuw') loadIntakes();
   if (view === 'pagr') {

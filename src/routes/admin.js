@@ -13,6 +13,7 @@ const lpKlantgegevens = require('../lp/klantgegevens');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const cockpitService = require('../services/cockpit');
 const rapportStart = require('../services/rapportStart');
+const rapportBulk = require('../services/rapportBulk');
 const pakket = require('../services/pakket');
 const mailPakket = require('../services/mailPakket');
 const aiFaq = require('../services/aiFaq');
@@ -283,6 +284,25 @@ router.post('/rapport-start', requireAdmin, async (req, res) => {
   } catch (err) {
     res.status(400).json({ error: err.message });
   }
+});
+
+// Paid Ads: alle klanten van een organisatie in een keer starten (Render eerst wakker, daarna een voor een).
+router.post('/rapport-bulk', requireAdmin, (req, res) => {
+  try {
+    const b = req.body || {};
+    const { job } = rapportBulk.startBulk({ organisatieId: b.organisatieId, maand: b.maand, jaar: b.jaar, rijen: b.rijen });
+    res.json({ job });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+router.get('/rapport-bulk/actief', requireAdmin, (req, res) => {
+  res.json({ job: rapportBulk.actieveJob() });
+});
+router.get('/rapport-bulk/:id', requireAdmin, (req, res) => {
+  const job = rapportBulk.getJob(String(req.params.id));
+  if (!job) return res.status(404).json({ error: 'Deze start is niet meer bekend. Kijk in Laatste starts van het gewone scherm.' });
+  res.json({ job });
 });
 
 // Paid Ads: learningspakket per klant en maand (data, context en actiepunten van vorige maand in een tekst voor ChatGPT).

@@ -338,3 +338,14 @@
 .rs-opties label { display: flex; gap: 0.4rem; align-items: center; font-size: 0.9rem; }
 
 .rs-voorbeeld{white-space:pre-wrap;font:13px/1.5 inherit;background:#f7f8fb;padding:10px 12px;border-radius:6px;margin:6px 0}
+
+/* Rapportages in een keer */
+.rb-kaart{max-width:980px}
+.rb-lijst{margin-top:8px}
+.rb-rij{border-top:1px solid #eceff3;padding:10px 0}
+.rb-rij.rb-uit .rb-info,.rb-rij.rb-uit strong{color:#999}
+.rb-kop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rb-mee{display:flex;align-items:center;gap:8px;min-width:220px;cursor:pointer}
+.rb-info{color:#666;font-size:13px;flex:1}
+.rb-open{border:1px solid #cfd4db;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+.rb-kaart .rs-acties button+button{margin-left:8px}
