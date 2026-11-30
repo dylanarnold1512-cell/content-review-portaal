@@ -310,7 +310,29 @@ function updateIdeeenTeller() {
   const totaal = Object.values(adminState.ideeen).reduce((n, lijst) => n + lijst.length, 0);
   const el = document.getElementById('ideeenTeller');
   if (el) { el.textContent = totaal > 0 ? String(totaal) : ''; el.classList.toggle('hidden', totaal === 0); }
+  werkKlantIdeeenBij();
   cockpitBijwerken();
+}
+
+// Staat de klantpagina open, dan lopen de teller op het tabblad Ideeën en het blok in het Overzicht mee. Zonder het
+// hele scherm opnieuw te tekenen, want het Overzicht haalt daarbij opnieuw de meldingen op.
+function werkKlantIdeeenBij() {
+  if (huidig.view !== 'klant') return;
+  const aantal = wachtendeIdeeen(huidig.klantId);
+  const tab = document.querySelector('#viewKlant [data-tab="ideeen"]');
+  if (tab) tab.innerHTML = `Ideeën${aantal ? `<span class="p-teller">${aantal}</span>` : ''}`;
+  tekenOverzichtIdeeen(huidig.klantId);
+}
+
+// Wachtende ideeën bovenaan het Overzicht van een klant, zodat je ze niet mist.
+function tekenOverzichtIdeeen(klantId) {
+  const el = document.getElementById('ovIdeeen');
+  if (!el || el.dataset.klant !== klantId) return;
+  const lijst = adminState.ideeen[klantId] || [];
+  if (!lijst.length) { el.innerHTML = ''; return; }
+  const kop = lijst.length === 1 ? '1 blogidee wacht op jouw oordeel' : `${lijst.length} blogideeën wachten op jouw oordeel`;
+  el.innerHTML = `<div class="ad-regel"><div class="ad-regel-tekst"><b>${kop}</b><span>${lijst.map((p) => escapeHtmlAdmin(p.titel)).join(', ')}</span></div><div><button type="button" class="p-knop p-knop-hoofd" data-naar-ideeen>Bekijk ideeën</button></div></div>`;
+  el.querySelector('[data-naar-ideeen]').addEventListener('click', () => gaNaar('klant', klantId, 'ideeen'));
 }
 
 function adminInitialen(naam) {
@@ -465,6 +487,7 @@ function renderOverzicht(c, inhoud) {
   <div class="ck-kolommen" style="margin-top:0">
     <section class="ck-kaart ck-hoofd" aria-labelledby="ovMKop">
       <div class="ck-kaart-kop"><div><h2 id="ovMKop">Open meldingen</h2><p id="ovMSub">Alleen voor deze klant, uit dezelfde controle als de cockpit</p></div></div>
+      <div id="ovIdeeen" data-klant="${e(c.id)}"></div>
       <div id="ovMeldingen"><div class="ck-leeg">Meldingen worden geladen. Dit kan een halve minuut duren.</div></div>
     </section>
     <div class="ck-zij">
@@ -478,6 +501,7 @@ function renderOverzicht(c, inhoud) {
     </div>
   </div>`;
   inhoud.querySelector('[data-naar-instellingen]').addEventListener('click', () => gaNaar('klant', c.id, 'instellingen'));
+  tekenOverzichtIdeeen(c.id);
   const lijstEl = inhoud.querySelector('#ovMeldingen');
   window.cockpitVoorKlant(c.id).then((r) => {
     if (!document.body.contains(lijstEl) || huidig.klantId !== c.id || huidig.tab !== 'overzicht') return;
@@ -901,7 +925,7 @@ function ideeKaart(p, klantId) {
       <div class="proposal-card" data-page-id="${p.id}" data-client="${escapeHtmlAdmin(klantId)}">
         <div class="proposal-header">
           <div class="proposal-title">${escapeHtmlAdmin(p.titel)}</div>
-          <span class="tag">${escapeHtmlAdmin(p.categorie)} / ${escapeHtmlAdmin(p.cluster)}</span>
+          ${(p.categorie || p.cluster) ? `<span class="tag">${[p.categorie, p.cluster].filter(Boolean).map(escapeHtmlAdmin).join(' / ')}</span>` : ''}
         </div>
         <div class="proposal-meta">
           <div><span class="seo-label">Hoofdkeyword</span>${escapeHtmlAdmin(p.mainKeyword || '')}</div>
@@ -918,6 +942,7 @@ function ideeKaart(p, klantId) {
           ${p.bestaandeUrl ? `<div><span class="seo-label">Bestaande URL</span>${escapeHtmlAdmin(p.bestaandeUrl)}</div>` : ''}
           ${p.opmerkingenKlant ? `<div><span class="seo-label">Toelichting klant</span>${escapeHtmlAdmin(p.opmerkingenKlant)}</div>` : ''}
         </div>
+        <p class="admin-footnote">${p.vanKlant ? 'Idee van de klant. Na goedkeuren krijgt de klant een mail.' : 'Eigen onderwerp. De klant krijgt geen mail.'}${p.slug ? '' : ' Nog niet aangevuld: vul eerst in Notion de zoekwoorden, slug en publicatiedatum in.'}</p>
         <div class="proposal-actions">
           <button type="button" class="btn btn-approve proposal-approve">Goedkeuren</button>
           <button type="button" class="btn btn-reject proposal-reject">Afwijzen</button>
@@ -1038,19 +1063,22 @@ function renderIdeeenScherm() {
 async function loadIdeaProposals() {
   const metFunctie = adminState.clients.filter((c) => c.ideaEnrichmentEnabled);
   const nieuw = {};
-  try {
-    await Promise.all(
-      metFunctie.map(async (c) => {
+  const fouten = [];
+  // Een fout bij een klant mag de ideeën van de andere klanten niet verbergen.
+  await Promise.all(
+    metFunctie.map(async (c) => {
+      try {
         const data = await adminApi(`/${encodeURIComponent(c.id)}/idea-proposals`);
         nieuw[c.id] = data.proposals || [];
-      })
-    );
-    adminState.ideeen = nieuw;
-    updateIdeeenTeller();
-    if (['klanten', 'ideeen'].includes(huidig.view) || (huidig.view === 'klant' && huidig.tab === 'ideeen')) toonScherm();
-  } catch (err) {
-    renderError(err.message);
-  }
+      } catch (err) {
+        fouten.push(`${c.naam}: ${err.message}`);
+      }
+    })
+  );
+  adminState.ideeen = nieuw;
+  updateIdeeenTeller();
+  if (['klanten', 'ideeen'].includes(huidig.view) || (huidig.view === 'klant' && huidig.tab === 'ideeen')) toonScherm();
+  if (fouten.length) renderError(`Ideeën laden mislukt bij ${fouten.join(' / ')}`);
 }
 
 async function loadSettings() {

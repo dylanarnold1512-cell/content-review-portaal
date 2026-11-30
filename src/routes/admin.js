@@ -223,12 +223,13 @@ router.get('/:clientId/idea-proposals', requireAdmin, async (req, res) => {
 router.post('/:clientId/idea-proposals/:pageId/approve', requireAdmin, async (req, res) => {
   try {
     const { item, veranderd } = await notionService.decideIdeaProposal(req.params.clientId, req.params.pageId, 'approve');
-    // Alleen bij een echte goedkeuring krijgt de klant een melding, niet bij afwijzen of dubbel klikken.
-    // We wachten niet op de mail: lukt die niet, dan blijft het goedkeuren gewoon gelden.
-    if (veranderd) ideeMelding.stuurIdeeIngepland(getClient(req.params.clientId), req.params.clientId, item).catch(() => {});
+    // Alleen bij een echte goedkeuring van een idee van de klant zelf gaat er een melding naar de klant. Niet bij
+    // onze eigen onderwerpen, afwijzen of dubbel klikken. We wachten niet op de mail: lukt die niet, dan blijft het
+    // goedkeuren gewoon gelden.
+    if (veranderd && item.vanKlant) ideeMelding.stuurIdeeIngepland(getClient(req.params.clientId), req.params.clientId, item).catch(() => {});
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status === 400 ? 400 : 500).json({ error: err.message });
   }
 });
 
