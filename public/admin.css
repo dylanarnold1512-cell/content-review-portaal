@@ -355,3 +355,10 @@
 .rb-kaart .rs-acties button+button{margin-left:8px}
 /* Een idee dat nog niet is aangevuld kun je nog niet goedkeuren. */
 .proposal-actions .btn:disabled { opacity: .5; cursor: not-allowed; }
+
+.ck-sc-h { font-size: 13px; margin: 16px 0 6px; color: var(--p-grijs, #6e7191); font-weight: 600; }
+.ck-sc-rij { cursor: default; }
+.ck-sc-klant { padding: 10px 0; border-top: 1px solid #eef0f6; list-style: none; }
+.ck-sc-kop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.ck-sc-comps { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.ck-sc-comp { display: inline-flex; align-items: center; gap: 6px; }

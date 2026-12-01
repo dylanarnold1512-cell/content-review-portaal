@@ -13,6 +13,7 @@
 // GPT-5.5 (overschrijfbaar via OPENAI_MODEL). Geen temperature-parameter —
 // GPT-5.5 accepteert alleen de standaardwaarde, zie besluiten.md.
 
+const { REGEL_VOOR_AI: blogRegel } = require('./blogLinks');
 const { getTokens } = require('./tokens');
 const { schoonScreenshots, screenshotUitleg } = require('./screenshots');
 const { fetchReferenceSummary } = require('./referenceFetch');
@@ -1349,7 +1350,7 @@ ${campagne ? '' : `
 Beschikbare linkbestemmingen (zusterpagina: true = andere landingspagina van deze klant binnen LP
 Fabriek, zusterpagina: false = een echte, bestaande pagina op de eigen live website — behandel beide
 even serieus, gebruik uitsluitend de opgegeven url, kies alleen wat inhoudelijk relevant is):
-${JSON.stringify(linkKandidaten || [], null, 2)}`}${bouwZusterBlok(zusterInhoud, { metVoorbeeld: Boolean(voorbeeld && voorbeeld.slotData) })}${bouwVragenBlok({ zoekvragen, zusterVragen })}`;
+${(linkKandidaten || []).some((k) => k.blog) ? `${blogRegel}\n` : ''}${JSON.stringify(linkKandidaten || [], null, 2)}`}${bouwZusterBlok(zusterInhoud, { metVoorbeeld: Boolean(voorbeeld && voorbeeld.slotData) })}${bouwVragenBlok({ zoekvragen, zusterVragen })}`;
 
   const result = await callOpenAi({ systemPrompt, userPrompt });
   if (!result || typeof result !== 'object' || !result.slotData) {

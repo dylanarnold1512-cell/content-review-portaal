@@ -283,9 +283,27 @@ async function updateSection(pageId, sectionKey, value) {
   return getPage(pageId);
 }
 
-async function setStatus(pageId, status) {
+// Bij Gepubliceerd leggen we ook de livedatum vast, maar alleen als die nog leeg is. Zonder dit veld toonde het
+// portaal de datum van de laatste wijziging als livedatum (hersteld 01-12-2026).
+async function setStatus(pageId, status, opties = {}) {
   const client = getNotionClient();
-  await client.pages.update({ page_id: pageId, properties: { Status: { select: { name: status } } } });
+  const properties = { Status: { select: { name: status } } };
+  if (status === 'Gepubliceerd') {
+    const huidig = await client.pages.retrieve({ page_id: pageId });
+    if (!readProperty(huidig, 'Live datum')) properties['Live datum'] = { date: { start: dagVan(opties.liveDatum) } };
+  }
+  await client.pages.update({ page_id: pageId, properties });
+}
+
+async function setLiveDatum(pageId, datum) {
+  const client = getNotionClient();
+  await client.pages.update({ page_id: pageId, properties: { 'Live datum': { date: { start: dagVan(datum) } } } });
+}
+
+// 'YYYY-MM-DD' uit een datum van WordPress. Zonder geldige datum: vandaag in Amsterdam.
+function dagVan(waarde) {
+  if (/^\d{4}-\d{2}-\d{2}/.test(String(waarde || ''))) return String(waarde).slice(0, 10);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
 
 async function setWordpressInfo(pageId, { wpPaginaId, wpUrl }) {
@@ -355,6 +373,8 @@ module.exports = {
   createPage,
   updateSection,
   setStatus,
+  setLiveDatum,
+  dagVan,
   setWordpressInfo,
   deletePage,
   restorePage,

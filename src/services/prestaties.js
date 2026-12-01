@@ -358,6 +358,8 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
         heeftLeads: blogRijen.some((b) => b.gedrag && b.gedrag.leads !== null),
         heeftBoekingen: blogRijen.some((b) => b.gedrag && b.gedrag.boekingen !== null),
         heeftDoorklik: blogRijen.some((b) => b.gedrag && (b.gedrag.doorkliksContact !== null || b.gedrag.doorkliksBoeken !== null)),
+        heeftDoorklikContact: blogRijen.some((b) => b.gedrag && b.gedrag.doorkliksContact !== null),
+        heeftDoorklikBoeken: blogRijen.some((b) => b.gedrag && b.gedrag.doorkliksBoeken !== null),
         woorden: conversieWoorden(klantNaam)
       }
     : null;
@@ -380,6 +382,9 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
   totalen.eerderGelezen = ct && (ct.ondersteund_actief === true || String(ct.ondersteund_actief) === 'true')
     ? { leads: num(ct.ondersteund_blog_leads), boekingen: num(ct.ondersteund_blog_boekingen), leadsTotaal: num(ct.leads_totaal), boekingenTotaal: num(ct.boekingen_totaal), woorden: conversieWoorden(klantNaam) }
     : null;
+
+  // De dagen die de contactcijfers beslaan en wanneer ze zijn opgehaald.
+  totalen.meting = ct && ct.periode_start ? { start: ct.periode_start, eind: ct.periode_eind || null, bijgewerkt: ct.bijgewerkt || null } : null;
 
   // Waarde van de klikken uit Google: wat dezelfde klikken via Google Ads ongeveer hadden gekost.
   const metPrijs = blogRijen.filter((b) => b.cpc !== null && b.clicks > 0);

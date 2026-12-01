@@ -63,3 +63,26 @@ test('bouwPlanPrompt noemt het aantal en de bestaande pagina\'s', () => {
   assert.match(user, /- A/);
   assert.match(user, /meer plaatsen/);
 });
+
+test('maakPlanVoorstel laat voorstellen vallen die de onderwerpcontrole afkeurt', async () => {
+  const aiFn = async () => ({ voorstellen: [
+    { titel: 'Dakkapel plaatsen', dienst: 'dakkapel plaatsen', plaats: '' },
+    { titel: 'Badkamer verbouwen Lisse', dienst: 'badkamer verbouwen', plaats: 'Lisse' }
+  ] });
+  const fetchImpl = async () => ({ ok: true, text: async () => JSON.stringify(['x', []]) });
+  const controleFn = async (kandidaten) => {
+    assert.equal(kandidaten[0].hoofdkeyword, 'dakkapel plaatsen');
+    return [{ index: 0, uitkomst: 'ok' }, { index: 1, uitkomst: 'update_bestaande', overlapt_met: 'Blog badkamer', reden: 'Zelfde zoekintentie' }];
+  };
+  const uit = await maakPlanVoorstel({ klant: 'k', aantal: 4, bestaandePaginas: [], klantTekst: '', aiFn, fetchImpl, volumeAan: false, controleFn });
+  assert.deepEqual(uit.voorstellen.map((v) => v.titel), ['Dakkapel plaatsen']);
+  assert.equal(uit.dubbel.length, 1);
+  assert.equal(uit.dubbel[0].uitkomst, 'update_bestaande');
+});
+
+test('maakPlanVoorstel gaat gewoon door als de onderwerpcontrole niet lukt', async () => {
+  const aiFn = async () => ({ voorstellen: [{ titel: 'Dakkapel plaatsen', dienst: 'dakkapel plaatsen', plaats: '' }] });
+  const fetchImpl = async () => ({ ok: true, text: async () => JSON.stringify(['x', []]) });
+  const uit = await maakPlanVoorstel({ klant: 'k', aantal: 4, bestaandePaginas: [], klantTekst: '', aiFn, fetchImpl, volumeAan: false, controleFn: async () => null });
+  assert.equal(uit.voorstellen.length, 1);
+});

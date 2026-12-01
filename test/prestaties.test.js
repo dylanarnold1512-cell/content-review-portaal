@@ -102,7 +102,8 @@ test('gedrag en totalen uit GA4 komen bij de blog, en zonder data blijft het lee
   }, '2026-09-29');
   assert.equal(r.blogs.find((b) => b.titel === 'A').gedrag.leads, 1);
   const { woorden, ...cv } = r.totalen.conversies;
-  assert.deepEqual(cv, { sessiesGoogle: 5, leads: 1, boekingen: 1, omzet: 250.5, doorkliks: 3, heeftLeads: true, heeftBoekingen: true, heeftDoorklik: true });
+  assert.deepEqual(cv, { sessiesGoogle: 5, leads: 1, boekingen: 1, omzet: 250.5, doorkliks: 3, heeftLeads: true, heeftBoekingen: true, heeftDoorklik: true, heeftDoorklikContact: true, heeftDoorklikBoeken: true });
+  assert.equal(r.totalen.meting, null);
   assert.equal(woorden.boeking[0], 'boeking');
   const tbg = bouwPrestaties({ overzicht, weken: [], blogs: [blog({ blog_pad: '/news/a' })], conversies: [{ blog_pad: '/news/a', sessies_google: 1, boekingen: 0 }], klantNaam: 'Trockenblumengrosshandel' }, '2026-09-29');
   assert.equal(tbg.totalen.conversies.woorden.boekLabel, 'aankoop');
@@ -228,4 +229,9 @@ test('AI zichtbaarheid toont Google als derde ring en geen los hoofdstuk meer', 
   const bron = fs.readFileSync(path.join(__dirname, '..', 'public', 'ai-zichtbaarheid.js'), 'utf8');
   assert.match(bron, /googleRing\(google\)/);
   assert.doesNotMatch(bron, /titel: 'Ook in Google'/);
+});
+
+test('de contactcijfers krijgen de dagen en het moment van ophalen mee', () => {
+  const r = bouwPrestaties({ overzicht, weken: [], blogs: [blog({ blog_pad: '/news/a' })], conversieTotaal: { periode_start: '2026-11-01', periode_eind: '2026-11-28', bijgewerkt: '2026-12-01T06:00:00.000Z' } }, '2026-12-01');
+  assert.deepEqual(r.totalen.meting, { start: '2026-11-01', eind: '2026-11-28', bijgewerkt: '2026-12-01T06:00:00.000Z' });
 });

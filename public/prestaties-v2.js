@@ -58,15 +58,54 @@ const PV_INFO = {
   bezoekers: 'Hoe vaak iemand in Google op een van jullie blogs klikte. Gemeten door Google zelf.',
   positie: 'Het gemiddelde van de plek waarop de hoofdzoekwoorden van de blogs staan. Pagina 1 zijn de eerste tien resultaten. Lager is beter.',
   paginaweergaven: 'Hoe vaak een blogpagina is geopend, uit Google Analytics. Dit kan ook door bezoekers komen die niet uit Google kwamen.',
-  doorklik: 'Bezoeken die op een blog begonnen en in dezelfde sessie bij contact of boeken uitkwamen. Daarmee meten we wat een blog direct oplevert.',
+  doorklik: 'Hoe vaak iemand op een blog was en meteen doorklikte. Zo meten we wat een blog direct oplevert.',
+  direct: 'Aanvragen en boekingen in bezoeken die op een blog begonnen. Zo meten we wat een blog direct oplevert.',
   ai: 'Bezoekers die via een AI assistent zoals ChatGPT of Gemini op de site kwamen. Dit gaat over de hele site, niet alleen over blogs.',
   eerder: 'Iemand leest een blog en neemt pas later contact op, vaak via een andere weg. Wij onthouden welke blogs iemand las en tellen die mee zodra die persoon contact opneemt. Zo zien we ook wat een blog indirect oplevert.',
   waarde: 'Een schatting van wat dezelfde klikken via Google Ads hadden gekost, op basis van de klikprijs per zoekwoord. Het is geen omzet, maar laat zien wat het bereik waard is.',
   merk: 'Hoe vaak mensen in Google zochten op jullie bedrijfsnaam. Meer zoekopdrachten op de naam betekent dat meer mensen jullie kennen.'
 };
 
+// Waar de doorklikken heen gaan. Boeken noemen we alleen als de klant echt een boekpagina meet.
+function pvDoorklikDoel(c) {
+  const w = (c && c.woorden) || {};
+  const delen = [];
+  if (!c || c.heeftDoorklikContact !== false) delen.push('contact');
+  if (c && c.heeftDoorklikBoeken) delen.push(w.boekLabel || 'boeken');
+  return delen.join(' of ') || 'contact';
+}
+
+// Welke dagen de contactcijfers beslaan, met de periodekeuze erbij.
+function pvMeetRegel(d) {
+  const F = window.PortaalFormat;
+  const m = (d.totalen && d.totalen.meting) || {};
+  const start = m.start || (d.periode && d.periode.start);
+  const eind = m.eind || (d.periode && d.periode.eind);
+  const bijgewerkt = m.bijgewerkt || d.laatstBijgewerkt;
+  const zinnen = [];
+  if (start && eind) zinnen.push(`Je ziet nu ${F.datumLang(start)} tot en met ${F.datumLang(eind)}.`);
+  zinnen.push(`Wij halen deze cijfers elke dag op uit Google Analytics${bijgewerkt ? `, voor het laatst op ${F.datumLang(bijgewerkt)}` : ''}.`);
+  return `<div class="pv-meetregel">${pvPeriodeKeuze(d)}<p class="pv-muted">${pvEsc(zinnen.join(' '))}</p><div class="pv-muted pv-periode-melding"></div></div>`;
+}
+
 // Nooit een kale nul bij aanvragen en boekingen: bij nul staat er 'Nog geen' met uitleg eronder.
 function pvTotaal(n, F) { return n ? F.getal(n) : 'Nog geen'; }
+
+// Uitleg onder hoofdstuk contact: wat telt, hoe en vanaf wanneer.
+function pvContactUitleg(d, doorklikMeting) {
+  const t = d.totalen;
+  const punten = [];
+  if (t.conversies) {
+    punten.push(doorklikMeting
+      ? ['Doorgeklikt van blog naar ' + pvDoorklikDoel(t.conversies), 'Iemand is op een blog en klikt meteen door naar die pagina. We tellen elke keer dat dit gebeurt. Een doorklik is nog geen ingevulde aanvraag.']
+      : ['Direct van blog naar contact', 'Het bezoek begon op een blog en in datzelfde bezoek volgde een aanvraag of boeking.']);
+  }
+  if (t.eerderGelezen) {
+    punten.push(['Na het lezen van een blog', 'Iemand las een blog en nam later contact op, ook via een andere weg. Wij onthouden welke blogs iemand las. Elke aanvraag telt een keer, ook na meer blogs. Deze meting telt pas vanaf het moment dat onze meetcode op de site staat.']);
+  }
+  return '<dl>' + punten.map(([kop, tekst]) => `<dt>${pvEsc(kop)}</dt><dd>${pvEsc(tekst)}</dd>`).join('') + '</dl>'
+    + '<p>De laatste 28 dagen en de laatste 3 maanden lopen tot drie dagen geleden, omdat Google een paar dagen nodig heeft. De vorige kalendermaand is de hele maand. Staat er Nog geen, dan loopt de meting wel en is er in deze periode niets gebeurd. Wat per maand vastligt, staat bij Maandrapporten.</p>';
+}
 
 // De hoofdstukken van het verhaal. Elk cijfer staat maar op één plek.
 function pvHoofdstukken(d) {
@@ -149,12 +188,12 @@ function pvHoofdstukken(d) {
     if (c.leads) delen.push(`${F.getal(c.leads)} ${c.leads === 1 ? w.lead[0] : w.lead[1]}`);
     if (c.boekingen) delen.push(`${F.getal(c.boekingen)} ${c.boekingen === 1 ? w.boeking[0] : w.boeking[1]}${c.omzet ? ` (${euro(c.omzet)})` : ''}`);
     const doelen = [];
-    if (c.heeftLeads || c.heeftDoorklik) doelen.push('contact');
-    if (c.heeftBoekingen || c.heeftDoorklik) doelen.push(w.boekLabel);
-    const kort = doelen.length ? doelen : ['contact'];
+    if (c.heeftLeads || !c.heeftBoekingen) doelen.push('contact');
+    if (c.heeftBoekingen) doelen.push(w.boekLabel);
+    const doel = c.heeftDoorklik ? pvDoorklikDoel(c) : doelen.join(' of ');
     const aantal = c.heeftDoorklik ? c.doorkliks : (c.leads || 0) + (c.boekingen || 0);
     const nogGeen = [c.heeftLeads || !c.heeftBoekingen ? w.lead[0] : null, c.heeftBoekingen ? w.boeking[0] : null].filter(Boolean).join(' of ');
-    contact.push(V.stat({ label: `${c.heeftDoorklik ? 'Doorgeklikt' : 'Direct'} van blog naar ${kort.join(' of ')}`, info: PV_INFO.doorklik, leeg: !aantal, waarde: F.getal(aantal || 0), tel: aantal, tekst: F.doorklikTekst(aantal, c.heeftDoorklik, delen, nogGeen) }));
+    contact.push(V.stat({ label: `${c.heeftDoorklik ? 'Doorgeklikt' : 'Direct'} van blog naar ${doel}`, info: c.heeftDoorklik ? PV_INFO.doorklik : PV_INFO.direct, leeg: !aantal, waarde: F.getal(aantal || 0), tel: aantal, tekst: F.doorklikTekst(aantal, c.heeftDoorklik, delen, nogGeen, doel) }));
   }
   if (t.eerderGelezen) {
     const e = t.eerderGelezen;
@@ -173,7 +212,7 @@ function pvHoofdstukken(d) {
     lijst.push({
       titel: 'Ze nemen contact op',
       lead: 'Een blog levert zelden direct een aanvraag op. Mensen lezen eerst, vergelijken en nemen later contact op. Daarom meten we twee dingen.',
-      inhoud: V.raster(contact.join(''), contact.length > 1 ? '2' : 'auto') + V.uitleg({ titel: 'Zo meten we wat het oplevert', inhoud: '<dl><dt>' + (doorklikMeting ? 'Doorgeklikt van blog naar contact' : 'Direct van blog naar contact') + '</dt><dd>' + (doorklikMeting ? 'Bezoeken die op een blog begonnen en in dezelfde sessie doorklikten naar contact of boeken. Een doorklik is nog geen ingevulde aanvraag of boeking.' : 'Bezoeken die op een blog begonnen en in dezelfde sessie een aanvraag of boeking deden.') + '</dd><dt>Na het lezen van een blog</dt><dd>Iemand las een blog en nam later contact op, ook via een andere weg. Wij onthouden welke blogs iemand las en tellen die mee zodra die persoon contact opneemt.</dd></dl><p>Staat er Nog geen, dan loopt de meting wel. Er is dan in deze periode nog niets gebeurd. Dat is geen fout. Cijfers uit Google lopen 2 tot 3 dagen achter. Wat per maand vastligt, staat bij Maandrapporten.</p>' })
+      inhoud: pvMeetRegel(d) + V.raster(contact.join(''), contact.length > 1 ? '2' : 'auto') + V.uitleg({ titel: 'Zo meten we wat het oplevert', inhoud: pvContactUitleg(d, doorklikMeting) })
     });
   }
 
@@ -257,8 +296,7 @@ async function pvLaadPeriode(code) {
     pvState.laden = false;
     pvState.periode = vorige;
     if (el) el.classList.remove('pv-laden');
-    const melding = document.getElementById('pvPeriodeMelding');
-    if (melding) melding.textContent = 'Voor deze periode is nog geen data. Die komt na de volgende dagelijkse update.';
+    document.querySelectorAll('.pv-periode-melding').forEach((melding) => { melding.textContent = 'Voor deze periode is nog geen data. Die komt na de volgende dagelijkse update.'; });
   }
 }
 
@@ -276,7 +314,7 @@ function pvBlogRegel(b0, idx) {
       gedragRegels.push(`${pvNl(g.sessiesGoogle)} ${g.sessiesGoogle === 1 ? 'bezoek' : 'bezoeken'} vanuit Google${g.sessiesGoogle > 0 && g.betrokkenSeconden ? `, gemiddeld ${pvNl(Math.round(g.betrokkenSeconden))} seconden actief per bezoek` : ''}`);
     }
     const doorkliks = (g.doorkliksContact || 0) + (g.doorkliksBoeken || 0);
-    if (doorkliks) gedragRegels.push(`${pvNl(doorkliks)} ${doorkliks === 1 ? 'doorklik' : 'doorkliks'} naar contact of boeken`);
+    if (doorkliks) gedragRegels.push(`${pvNl(doorkliks)} ${doorkliks === 1 ? 'doorklik' : 'doorkliks'} naar ${pvDoorklikDoel(pvState.data && pvState.data.totalen && pvState.data.totalen.conversies)}`);
     if (g.leads) gedragRegels.push(`${pvNl(g.leads)} ${g.leads === 1 ? 'aanvraag' : 'aanvragen'} in bezoeken die hier begonnen`);
     if (g.boekingen) gedragRegels.push(`${pvNl(g.boekingen)} ${g.boekingen === 1 ? 'boeking' : 'boekingen'} in bezoeken die hier begonnen`);
     if (g.sessiesAi) gedragRegels.push(`${pvNl(g.sessiesAi)} ${g.sessiesAi === 1 ? 'bezoek' : 'bezoeken'} via een AI assistent`);
@@ -392,7 +430,7 @@ function renderPrestatiesV2(d) {
   const t = d.totalen;
   const F = window.PortaalFormat;
   const V = window.PortaalVerhaal;
-  const acties = `${d.laatstBijgewerkt ? `<span class="p-ov-chip"><i class="p-ov-punt"></i>Bijgewerkt ${pvEsc(F.datumKort(d.laatstBijgewerkt))}</span>` : ''}${pvPeriodeKeuze(d)}<div class="pv-muted" id="pvPeriodeMelding"></div>`;
+  const acties = `${d.laatstBijgewerkt ? `<span class="p-ov-chip"><i class="p-ov-punt"></i>Bijgewerkt ${pvEsc(F.datumKort(d.laatstBijgewerkt))}</span>` : ''}${pvPeriodeKeuze(d)}<div class="pv-muted pv-periode-melding" id="pvPeriodeMelding"></div>`;
   const toelichting = d.toelichting ? `<section class="p-kaart pv-toelichting v-toelichting"><div class="p-kaart-inhoud"><b>Toelichting van Advertisr</b><p>${pvEsc(d.toelichting)}</p></div></section>` : '';
   const tab = document.getElementById('prestatiesTab');
   if (tab) tab.classList.add('v-tab');
