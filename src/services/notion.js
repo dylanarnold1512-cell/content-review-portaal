@@ -339,14 +339,16 @@ async function getPerformanceLog(clientId, days = 90) {
     .reverse(); // weer oplopend van oud naar nieuw voor de grafiek
 }
 
-// Aantal ideeën dat deze maand al is aangedragen (voor de limiet per maand). Een idee telt mee als het
-// deze maand is aangemaakt en nog Idee is, of als het deze maand is verrijkt.
+// Aantal ideeën dat de klant deze maand al heeft aangedragen (voor de limiet per maand). Alleen rijen met het vakje
+// "Idee van klant" tellen: onderwerpen van de topic generators mogen de klant niet blokkeren. Zo'n idee telt mee als
+// het deze maand is aangemaakt en nog Idee is, of als het deze maand is verrijkt.
 async function telIdeeenDezeMaand(clientId) {
   const config = getClient(clientId);
   const maand = new Date().toISOString().slice(0, 7);
   const items = await listAllPages(clientId);
   const ids = new Set();
   for (const it of items) {
+    if (!it.vanKlant) continue;
     const nieuwIdee = it.status === config.statusValues.idea && String(it.gemaaktOp || '').slice(0, 7) === maand;
     const verrijkt = String(it.verrijktOp || '').slice(0, 7) === maand;
     if (nieuwIdee || verrijkt) ids.add(it.id);

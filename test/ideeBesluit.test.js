@@ -144,3 +144,24 @@ test('lukt het vakje niet, dan wordt het idee toch opgeslagen', async () => {
   assert.equal(nep.gemaakt.length, 1);
   assert.equal('Idee van klant' in nep.gemaakt[0].properties, false);
 });
+
+test('voor de maandlimiet tellen alleen ideeën van de klant, niet die van de topic generators', async () => {
+  schoon();
+  const nu = new Date().toISOString();
+  const nieuw = (id, opties, verrijkt) => {
+    pagina(id, opties);
+    nep.paginas[id].created_time = nu;
+    if (verrijkt) nep.paginas[id].properties['Verrijkt op'] = { type: 'date', date: { start: nu.slice(0, 10) } };
+  };
+  nieuw('generator', { slug: '' });
+  nieuw('generatorVerrijkt', { vanKlant: false }, true);
+  nieuw('generatorGepland', { status: 'Gepland' }, true);
+  assert.equal(await notion.telIdeeenDezeMaand('roots'), 0);
+  nieuw('klantNieuw', { slug: '', vanKlant: true });
+  assert.equal(await notion.telIdeeenDezeMaand('roots'), 1);
+  nieuw('klantIngepland', { status: 'Gepland', vanKlant: true }, true);
+  assert.equal(await notion.telIdeeenDezeMaand('roots'), 2);
+  pagina('klantVorigeMaand', { vanKlant: true });
+  nep.paginas.klantVorigeMaand.created_time = '2020-01-01T00:00:00.000Z';
+  assert.equal(await notion.telIdeeenDezeMaand('roots'), 2);
+});
