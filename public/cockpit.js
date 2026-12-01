@@ -230,6 +230,12 @@
 
   const SC_KLEUR = { groen: 'p-pil-goed', oranje: 'p-pil-let-op', rood: 'p-pil-fout', uit: 'p-pil-neutraal' };
   const SC_TEKST = { groen: 'Groen', oranje: 'Oranje', rood: 'Rood', uit: 'Uit' };
+  const VERBETERD_PIL = { gelukt: ['p-pil-goed', 'Hersteld'], bezig: ['p-pil-let-op', 'Bezig'], mislukt: ['p-pil-fout', 'Niet gelukt'] };
+  function verbeterdHtml(lijst) {
+    const e = escapeHtmlAdmin;
+    if (!lijst.length) return '<div class="ck-leeg">Het systeem hoefde nog niets zelf te herstellen.</div>';
+    return `<ul class="ck-lijst">${lijst.map((r) => { const p = VERBETERD_PIL[r.status] || ['p-pil-neutraal', e(r.status)]; return `<li class="ck-rij ck-sc-rij"><span class="ck-rij-tekst"><b>${e(r.tekst)}</b><span>${e(tijd(r.op))}</span></span><span class="p-pil ${p[0]}">${p[1]}</span></li>`; }).join('')}</ul>`;
+  }
   function systeemHtml() {
     const e = escapeHtmlAdmin;
     const sc = stand.systeem;
@@ -245,6 +251,7 @@
       ${waarschuwing}
       <h3 class="ck-sc-h">Machinekamer</h3><ul class="ck-lijst">${machine}</ul>
       <h3 class="ck-sc-h">Per klant</h3><ul class="ck-lijst">${klanten}</ul>
+      <h3 class="ck-sc-h">Verbeterd door het systeem</h3>${verbeterdHtml(sc.verbeterd || [])}
     </section>`;
   }
 

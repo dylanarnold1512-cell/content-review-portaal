@@ -221,6 +221,15 @@ async function leesRijen(deps = {}) {
   return rijen;
 }
 
+async function n8nPost(pad, body, fetchFn = globalThis.fetch) {
+  const res = await fetchFn(`${N8N_BASE_URL}/api/v1${pad}`, {
+    method: 'POST', headers: { 'X-N8N-API-KEY': getApiKey(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body || {}), signal: AbortSignal.timeout(20000)
+  });
+  if (!res.ok) throw new Error(`n8n gaf ${res.status}`);
+  return res.json().catch(() => ({}));
+}
+
 async function schrijfRijen(rijen, deps = {}) {
   if (!rijen.length) return;
   const fetchFn = deps.fetch || globalThis.fetch;
@@ -358,10 +367,22 @@ async function draaiSysteemcheck(deps = {}) {
 
   let opslagFout = '';
   let meldingen = [];
+  let verbeterd = [];
   try {
     const rijen = await leesRijen(deps);
     const uit = await verwerkStanden(onderdelen, huidigeStanden(rijen), deps);
     meldingen = uit.meldingen;
+    // Fase 2: veilig zelf herstellen en het logboek voor het scherm. Een fout hier mag de check zelf nooit stoppen.
+    try {
+      const herstel = deps.herstel || require('./systeemherstel');
+      const h = await herstel.draaiHerstel({
+        bewaakt: BEWAAKTE_WORKFLOWS, rijen, nu,
+        io: { get: deps.n8nGet || n8nGet, post: deps.n8nPost || n8nPost, schrijf: (r) => schrijfRijen(r, deps), telegram: (t) => (deps.stuurTelegram || stuurTelegram)(t, deps) }
+      });
+      verbeterd = herstel.logboekVoorScherm([...rijen, ...h.nieuw]);
+    } catch (err) {
+      problemen.push(`Zelfherstel mislukte: ${err.message}`);
+    }
   } catch (err) {
     // Kan de uitkomst niet worden opgeslagen, dan weten we ook niet wat al gemeld is. Dat is zelf een reden voor aandacht.
     opslagFout = err.message;
@@ -373,6 +394,7 @@ async function draaiSysteemcheck(deps = {}) {
     machinekamer: machineOnderdelen,
     klanten,
     meldingen,
+    verbeterd,
     opslagFout,
     problemen,
     rood: onderdelen.filter((o) => o.kleur === 'rood').length,
