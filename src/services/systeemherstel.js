@@ -99,7 +99,8 @@ async function draaiHerstel({ bewaakt, rijen, io, nu = Date.now() }) {
   // Een gelukt-rij waarvan de Telegram mislukte wordt de volgende ronde opnieuw geprobeerd.
   for (const r of Object.values(perSleutel)) {
     if (r.status !== 'gelukt' || r.gemeld) continue;
-    const gelukt = await io.telegram(telegramHersteld(r.klant || 'Een workflow'));
+    const tekst = String(r.sleutel).startsWith('herstel:') ? telegramHersteld(r.klant || 'Een workflow') : telegramVerbeterd(r.tekst);
+    const gelukt = await io.telegram(tekst);
     if (gelukt) nieuw.push({ ...r, gemeld: nuIso, gemeten_op: nuIso });
   }
 
@@ -136,7 +137,12 @@ function logboekVoorScherm(rijen, max = 15) {
     .map((r) => ({ op: r.gemeten_op, status: r.status, tekst: r.tekst, klant: r.klant }));
 }
 
+function telegramVerbeterd(tekst) {
+  return `Verbeterd door het systeem: ${tekst}`;
+}
+
 module.exports = {
+  telegramVerbeterd,
   draaiHerstel,
   logboekVoorScherm,
   HERSTARTBAAR,

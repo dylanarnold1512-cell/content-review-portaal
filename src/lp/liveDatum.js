@@ -34,9 +34,25 @@ async function vulAlle(deps = {}) {
   return totaal;
 }
 
-function start() {
-  setTimeout(vulAlle, 60 * 1000).unref();
-  setInterval(vulAlle, 24 * 3600 * 1000).unref();
+// Na een ronde met ingevulde datums meldt de systeemcheck dat als verbetering (logboek en korte Telegram).
+async function vulEnMeld(deps = {}) {
+  const aantal = await vulAlle(deps);
+  if (aantal > 0) {
+    try {
+      await (deps.meldVerbetering || require('../services/systeemcheck').meldVerbetering)({
+        soort: 'livedatum', component: 'publicatie',
+        tekst: aantal === 1 ? 'Van 1 live pagina is de ontbrekende livedatum ingevuld' : `Van ${aantal} live pagina's is de ontbrekende livedatum ingevuld`
+      });
+    } catch (err) {
+      console.warn(`[livedatum] melden mislukte: ${err.message}`);
+    }
+  }
+  return aantal;
 }
 
-module.exports = { vulKlant, vulAlle, start };
+function start() {
+  setTimeout(vulEnMeld, 60 * 1000).unref();
+  setInterval(vulEnMeld, 24 * 3600 * 1000).unref();
+}
+
+module.exports = { vulKlant, vulAlle, vulEnMeld, start };

@@ -314,6 +314,17 @@ async function verwerkStanden(onderdelen, vorigeKaart, deps = {}) {
   return { meldingen, geschreven: nieuweRijen.length };
 }
 
+// Een verbetering die het systeem zelf heeft doorgevoerd (bijvoorbeeld ontbrekende livedatums ingevuld):
+// een rij in het logboek en een korte Telegram. Mislukt Telegram, dan probeert de volgende ronde het opnieuw.
+async function meldVerbetering({ soort, tekst, component = '' }, deps = {}) {
+  const nu = deps.nu || Date.now();
+  const nuIso = new Date(nu).toISOString();
+  const herstel = deps.herstel || require('./systeemherstel');
+  const gelukt = await (deps.stuurTelegram || stuurTelegram)(herstel.telegramVerbeterd(tekst), deps);
+  await schrijfRijen([{ soort: 'verbeterd', sleutel: `verbeterd:${soort}:${nuIso}`, klant: '', component, status: 'gelukt', tekst: String(tekst).slice(0, 500), sinds: nuIso, gemeten_op: nuIso, gemeld: gelukt ? nuIso : '' }], deps);
+  return gelukt;
+}
+
 // ---- Hele check ----
 
 let laatste = { op: 0, data: null, bezig: null };
@@ -437,6 +448,7 @@ module.exports = {
   meetWorkflow,
   meetN8n,
   meetOnderwerpcontrole,
+  meldVerbetering,
   draaiSysteemcheck,
   getSysteemcheck,
   gezondheid,
