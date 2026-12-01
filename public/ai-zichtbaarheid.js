@@ -357,7 +357,8 @@
     if (data.clusters && data.clusters.length) {
       lijst.push({ titel: markt ? 'In welke markten' : 'Waar het over gaat', lead: markt ? 'In welke markten (talen) de AI jullie merk het vaakst noemt. De cijfers hierboven zijn het totaal over alle markten.' : 'Bij welke onderwerpen de AI jullie merk het vaakst noemt.', inhoud: V().raster(onderwerpStats(data.clusters), 'auto') });
     }
-    const bronBlok = [V().stat({ label: 'Website als bron', info: 'Hoe vaak een AI assistent jullie website als bron noemde onder het antwoord. Dat is waardevol, want mensen kunnen dan doorklikken.', leeg: !gec, waarde: F().getal(gec), tel: gec, tekst: gec ? 'Keer dat jullie website in een antwoord werd aangehaald' : 'Zodra een AI assistent jullie website als bron noemt, zie je het hier.' })];
+    // Ook nul is een uitkomst: dan staat er 0 met de uitleg erbij, niet een leeg vak.
+    const bronBlok = [V().stat({ label: 'Website als bron', info: 'Hoe vaak een AI assistent jullie website als bron noemde onder het antwoord. Dat is waardevol, want mensen kunnen dan doorklikken.', leeg: !antw, waarde: F().getal(gec), tel: gec, tekst: antw ? 'In ' + gec + ' van de ' + antw + ' antwoorden stond jullie website als bron' : 'Zodra de eerste week is gemeten, zie je het hier.', extra: antw ? 'Laatste meting: ' + data.laatsteWeek.label + (gec ? '' : '. Wij meten dit elke week.') : '' })];
     const urls = urlBlok(data.eigenUrls || []);
     lijst.push({ titel: 'Noemen ze jullie website', lead: 'Een AI assistent kan jullie website als bron onder het antwoord zetten. Dan kunnen mensen doorklikken.', inhoud: urls ? V().raster(bronBlok[0] + urls, '2') : bronBlok[0] });
     lijst.push({ titel: 'Waar AI de antwoorden vandaan haalt', lead: 'AI noemt onder een antwoord vaak de websites waar het de informatie vond. Hier zie je welke dat zijn, bij welke vragen, en wat wij daar op jullie eigen website mee doen.', inhoud: bronnenBlok(bronnen) });
