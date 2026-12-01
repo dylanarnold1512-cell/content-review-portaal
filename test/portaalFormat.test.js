@@ -101,11 +101,14 @@ test('dagNaam geeft de dag van de week', () => {
 });
 
 test('doorklikTekst past bij het getal in de tegel', () => {
-  const geen = f.doorklikTekst(0, true, [], 'aanvraag');
-  assert.match(geen, /^Nog geen aanvraag/);
+  const geen = f.doorklikTekst(0, true, [], 'aanvraag', 'contact');
+  assert.match(geen, /^Nog niemand klikte/);
+  assert.doesNotMatch(geen, /boeken/);
+  assert.match(f.doorklikTekst(0, true, ['1 aanvraag'], 'aanvraag', 'contact'), /Wel 1 aanvraag in bezoeken die op een blog begonnen/);
+  assert.match(f.doorklikTekst(0, false, [], 'aanvraag'), /^Nog geen aanvraag/);
   const doorklik = f.doorklikTekst(1, true, [], 'aanvraag');
   assert.doesNotMatch(doorklik, /Nog geen/);
-  assert.match(doorklik, /Doorklikken naar contact of boeken/);
-  assert.match(f.doorklikTekst(2, true, ['1 aanvraag'], 'aanvraag'), /In dezelfde bezoeken: 1 aanvraag/);
+  assert.match(doorklik, /vanaf een blog meteen doorklikte naar contact/);
+  assert.match(f.doorklikTekst(2, true, ['1 aanvraag'], 'aanvraag', 'contact'), /Daarnaast 1 aanvraag in bezoeken die op een blog begonnen/);
   assert.strictEqual(f.doorklikTekst(2, false, ['2 aanvragen'], 'aanvraag'), '2 aanvragen in bezoeken die op een blog begonnen');
 });

@@ -256,3 +256,9 @@
 .pv-bron-tip { margin-top: 10px; font-size: 14px; color: var(--v-zacht); }
 .pv-bron-tip summary { cursor: pointer; }
 .pv-bron-tip p { margin: 6px 0 0; }
+
+/* Periodekeuze en meetregel in hoofdstuk contact */
+.pv-meetregel { display: flex; flex-direction: column; gap: 8px; }
+.pv-meetregel p { margin: 0; }
+.pv-meetregel .pv-periode { margin: 0; }
+.pv-meetregel .pv-periode-melding:empty { display: none; }

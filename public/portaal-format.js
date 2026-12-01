@@ -110,16 +110,20 @@
     return ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][dag];
   }
 
-  // Tekst onder de tegel "Direct van blog naar contact". Het getal in de tegel telt doorklikken naar contact of boeken
-  // als de site die meet, anders aanvragen en boekingen. De tekst moet bij dat getal passen. delen: de aanvragen en
-  // boekingen in dezelfde bezoeken, al als tekst. nogGeen: wat er ontbreekt als het getal 0 is.
-  function doorklikTekst(aantal, heeftDoorklik, delen, nogGeen) {
+  // Tekst onder de tegel "Direct van blog naar contact". Het getal in de tegel telt doorklikken vanaf een blog naar
+  // contact of boeken als de site die meet (GA4: de vorige pagina was een blog), anders aanvragen en boekingen in
+  // bezoeken die op een blog begonnen. De tekst moet bij dat getal passen. delen: de aanvragen en boekingen in
+  // bezoeken die op een blog begonnen, al als tekst. nogGeen: wat er ontbreekt als het getal 0 is.
+  // doel: waar de doorklik heen gaat, bijvoorbeeld "contact" of "contact of boeken".
+  function doorklikTekst(aantal, heeftDoorklik, delen, nogGeen, doel) {
     const lijst = Array.isArray(delen) ? delen.filter(Boolean) : [];
-    if (heeftDoorklik && aantal > 0) {
-      const basis = 'Doorklikken naar contact of boeken in bezoeken die op een blog begonnen';
-      return lijst.length ? basis + '. In dezelfde bezoeken: ' + lijst.join(', ') : basis + '. Een doorklik is nog geen ingevulde aanvraag of boeking';
+    const erbij = lijst.length ? lijst.join(', ') + ' in bezoeken die op een blog begonnen' : '';
+    if (heeftDoorklik) {
+      const naar = doel || 'contact';
+      if (aantal > 0) return 'Keer dat iemand vanaf een blog meteen doorklikte naar ' + naar + '. ' + (erbij ? 'Daarnaast ' + erbij : 'Een doorklik is nog geen ingevulde aanvraag');
+      return 'Nog niemand klikte in deze periode vanaf een blog door naar ' + naar + '. ' + (erbij ? 'Wel ' + erbij : 'Zodra het gebeurt, zie je het hier.');
     }
-    if (lijst.length) return lijst.join(', ') + ' in bezoeken die op een blog begonnen';
+    if (erbij) return erbij;
     return 'Nog geen ' + nogGeen + ' vanuit een blog begonnen bezoek. Zodra het gebeurt, zie je het hier.';
   }
 
