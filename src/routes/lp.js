@@ -43,7 +43,7 @@ const { wachtOpJou } = require('../lp/wachtOpJou');
 const { isBulkKandidaat } = require('../lp/bulkKandidaat');
 const { bouwKlantRij, bouwTotalen } = require('../lp/pagrOverzicht');
 const maandplan = require('../lp/maandplan');
-const { pushDraft, deletePage: deleteWpPage, restorePage: herstelWpPage, searchMedia, uploadMedia, listSitePages, haalPaginaStatussen, siteNaam } = require('../lp/wordpress');
+const { pushDraft, deletePage: deleteWpPage, restorePage: herstelWpPage, searchMedia, uploadMedia, listSitePages, haalPaginaStatussen, siteNaam, haalLiveDatums } = require('../lp/wordpress');
 const { vindTekst, vervangTekst, vulPlaatshouders } = require('../lp/tekstVervangen');
 const onderdeel = require('../lp/onderdeelOvernemen');
 
@@ -2038,9 +2038,11 @@ async function syncLiveStatus(klant) {
   if (!lijst.length) return { gecontroleerd: 0, nieuwLive: [] };
   const statussen = await haalPaginaStatussen({ profile: client.profile, ids: lijst.map((p) => p.wpPaginaId) });
   const nieuwLive = [];
+  const live = lijst.filter((p) => statussen[p.wpPaginaId] === 'publish');
+  const datums = await haalLiveDatums({ profile: client.profile, ids: live.map((p) => p.wpPaginaId) }).catch(() => ({}));
   for (const p of lijst) {
     if (statussen[p.wpPaginaId] === 'publish') {
-      await lpNotion.setStatus(p.id, 'Gepubliceerd');
+      await lpNotion.setStatus(p.id, 'Gepubliceerd', { liveDatum: datums[p.wpPaginaId] });
       nieuwLive.push({ id: p.id, titel: p.titel });
     }
   }
@@ -2269,7 +2271,7 @@ async function zetPaginaLive(pageId) {
   if (result.status !== 'publish') {
     throw new Error(`WordPress zette de pagina niet live (status: ${result.status || 'onbekend'}). Controleer in WordPress.`);
   }
-  await lpNotion.setStatus(pageId, 'Gepubliceerd');
+  await lpNotion.setStatus(pageId, 'Gepubliceerd', { liveDatum: result.datum });
   return { page: await lpNotion.getPage(pageId), seo: result.seo };
 }
 

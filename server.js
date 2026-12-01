@@ -84,4 +84,5 @@ app.listen(PORT, () => {
   // LP klantgegevens uit Notion over de code heen leggen; bij een storing geldt de code.
   require('./src/lp/klantgegevens').start();
   if (typeof lpRoutes.startMaandPlan === 'function') lpRoutes.startMaandPlan();
+  require('./src/lp/liveDatum').start();
 });

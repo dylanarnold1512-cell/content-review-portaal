@@ -98,7 +98,7 @@ async function pushDraft({ profile, wpPaginaId, titel, html, slug, metaTitel, me
   }
 
   const seo = await controleerSeoOpslag({ url, username, appPassword, id: data.id, gewenstMeta, slug });
-  return { id: data.id, link: data.link, status: data.status, seo, opnieuwAangemaakt };
+  return { id: data.id, link: data.link, status: data.status, datum: data.date, seo, opnieuwAangemaakt };
 }
 
 async function controleerSeoOpslag({ url, username, appPassword, id, gewenstMeta, slug }) {
@@ -314,12 +314,30 @@ async function haalPaginaStatussen({ profile, ids }) {
   return uitkomst;
 }
 
+// De echte publicatiedatum uit WordPress van live pagina's. Geeft { [id]: 'YYYY-MM-DD' } terug.
+async function haalLiveDatums({ profile, ids }) {
+  const lijst = [...new Set((ids || []).map(Number).filter((n) => n > 0))];
+  if (!lijst.length) return {};
+  const { url, username, appPassword } = getWpConfig(profile);
+  const uitkomst = {};
+  for (let i = 0; i < lijst.length; i += 50) {
+    const deel = lijst.slice(i, i + 50);
+    const params = new URLSearchParams({ include: deel.join(','), per_page: '100', status: 'publish', _fields: 'id,status,date' });
+    const res = await fetch(`${url}/wp-json/wp/v2/pages?${params.toString()}`, { headers: { Authorization: authHeader(username, appPassword) } });
+    const data = await res.json().catch(() => ([]));
+    if (!res.ok) throw new Error(`WordPress-fout bij ophalen van de livedatums (${res.status}): ${data?.message || res.statusText}`);
+    (Array.isArray(data) ? data : []).forEach((p) => { if (p.status === 'publish' && p.date) uitkomst[p.id] = String(p.date).slice(0, 10); });
+  }
+  return uitkomst;
+}
+
 // Alleen de site (hostnaam) van de klant, voor de tekst op de knop Zet live.
 function siteNaam(profile) {
   try { return new URL(getWpConfig(profile).url).hostname.replace(/^www\./, ''); } catch (e) { return ''; }
 }
 
 module.exports = {
+  haalLiveDatums,
   restorePage,
   siteNaam,
   haalPaginaStatussen,
