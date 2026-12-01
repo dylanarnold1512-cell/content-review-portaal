@@ -100,6 +100,18 @@ test('opzettelijk kapot: n8n die niet antwoordt wordt rood, een stille workflow 
   assert.strictEqual(echt.kleur, 'groen');
 });
 
+test('meetWorkflow: gearchiveerd, uitgezet of verdwenen is rood', async () => {
+  const w = { id: 'w', naam: 'W', component: 'links', maxUren: 24 };
+  const zonderRuns = async (pad) => (pad.startsWith('/workflows/') ? { active: true, isArchived: false } : { data: [{ startedAt: uurGeleden(1) }] });
+  assert.strictEqual((await sc.meetWorkflow(w, { nu: NU, n8nGet: zonderRuns })).kleur, 'groen');
+  const gearchiveerd = async (pad) => (pad.startsWith('/workflows/') ? { active: false, isArchived: true } : { data: [{ startedAt: uurGeleden(1) }] });
+  assert.match((await sc.meetWorkflow(w, { nu: NU, n8nGet: gearchiveerd })).tekst, /gearchiveerd/);
+  const uit = async (pad) => (pad.startsWith('/workflows/') ? { active: false, isArchived: false } : { data: [{ startedAt: uurGeleden(1) }] });
+  assert.match((await sc.meetWorkflow(w, { nu: NU, n8nGet: uit })).tekst, /staat uit/);
+  const weg = async (pad) => { if (pad.startsWith('/workflows/')) throw new Error('n8n gaf 404'); return { data: [] }; };
+  assert.match((await sc.meetWorkflow(w, { nu: NU, n8nGet: weg })).tekst, /bestaat niet meer/);
+});
+
 test('gezondheid: nog niet gedraaid is niet ok', () => {
   assert.strictEqual(sc.gezondheid().ok, false);
 });
