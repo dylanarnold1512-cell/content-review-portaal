@@ -82,3 +82,13 @@ test('draaiHerstel: mislukte Telegram wordt de volgende ronde opnieuw geprobeerd
   assert.strictEqual(r2.nieuw.length, 1);
   assert.ok(r2.nieuw[0].gemeld);
 });
+
+test('draaiHerstel: verbetering zonder herstart (livedatum) wordt bij mislukte Telegram opnieuw gemeld met eigen tekst', async () => {
+  const berichten = [];
+  const io = { get: async () => ({ data: [] }), post: async () => ({}), schrijf: async () => {}, telegram: async (t) => { berichten.push(t); return true; } };
+  const rijen = [{ soort: 'verbeterd', sleutel: 'verbeterd:livedatum:2026-12-01T10:00:00.000Z', status: 'gelukt', tekst: 'Van 2 live pagina\'s is de ontbrekende livedatum ingevuld', gemeten_op: '2026-12-01T10:00:00.000Z', gemeld: '' }];
+  const r = await h.draaiHerstel({ bewaakt: [], rijen, io, nu: NU });
+  assert.strictEqual(berichten.length, 1);
+  assert.match(berichten[0], /livedatum ingevuld/);
+  assert.ok(r.nieuw[0].gemeld);
+});
