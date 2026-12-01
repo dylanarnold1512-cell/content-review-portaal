@@ -44,6 +44,7 @@ const { isBulkKandidaat } = require('../lp/bulkKandidaat');
 const { bouwKlantRij, bouwTotalen } = require('../lp/pagrOverzicht');
 const maandplan = require('../lp/maandplan');
 const { pushDraft, deletePage: deleteWpPage, restorePage: herstelWpPage, searchMedia, uploadMedia, listSitePages, haalPaginaStatussen, siteNaam, haalLiveDatums } = require('../lp/wordpress');
+const blogLinks = require('../lp/blogLinks');
 const { vindTekst, vervangTekst, vulPlaatshouders } = require('../lp/tekstVervangen');
 const onderdeel = require('../lp/onderdeelOvernemen');
 
@@ -1563,7 +1564,20 @@ async function maakContentVoorstel(page, { watGaatDezePaginaOver, ctaOverride } 
     linkWarning = `Site-pagina's ophalen bij WordPress is niet gelukt (${siteErr.message}) — alleen zusterpagina's (indien aanwezig) zijn als linkkandidaat gebruikt.`;
   }
 
-  const linkKandidaten = campagne ? [] : [...zusterKandidaten, ...siteKandidaten];
+  // Blogr. en Pagr. samen: passende blogs van de klant als extra bestemming, met de vaste regels uit blogLinks.js.
+  let blogKandidaten = [];
+  if (!campagne) try {
+    if ((await klantInstellingen(page.klant)).producten === 'Beide') {
+      const bekend = new Set([...zusterKandidaten, ...siteKandidaten].map((k) => k.url));
+      const blogs = (await blogLinks.haalBlogs(client.profile)).filter((b) => !bekend.has(b.url));
+      const onderwerp = [page.titel, invoer.dienstFocus, invoer.dienst, invoer.onderwerp].filter(Boolean).join(' ');
+      blogKandidaten = blogLinks.kiesBlogKandidaten(blogs, { onderwerp, plaats: invoer.plaatsnaam });
+    }
+  } catch (blogErr) {
+    linkWarning = [linkWarning, `De blogs konden niet worden opgehaald (${blogErr.message}), de pagina is zonder links naar blogs geschreven.`].filter(Boolean).join(' ');
+  }
+
+  const linkKandidaten = campagne ? [] : [...zusterKandidaten, ...siteKandidaten, ...blogKandidaten];
 
   // Bronteksten van de hele klantsite (siteTeksten.js): de AI leest standaard alle echte pagina's van de website van de
   // klant, behalve onze eigen landingspagina's, en gebruikt die als hoofdbron. Nooit blokkerend: lukt het niet, dan
@@ -1769,6 +1783,8 @@ async function maakContentVoorstel(page, { watGaatDezePaginaOver, ctaOverride } 
     : (kv
       ? 'Het klantverhaal van deze klant is nog niet goedgekeurd, dus de AI gebruikt het niet. Keur het goed bij Klantgegevens.'
       : 'Deze klant heeft nog geen klantverhaal. Zonder klantverhaal klinkt de tekst minder persoonlijk en herhaalt hij sneller. Maak het bij Klantgegevens met "Analyseer klantverhaal".');
+  // Na alle herschrijfrondes: blogs alleen onderaan, hooguit twee, met de blogtitel als linktekst.
+  blogLinks.begrensBlogLinks(result.slotData, linkKandidaten);
   // De AI schrijft de SEO titel soms een paar tekens te lang. Kort die netjes in voor de pagina wordt opgeslagen.
   try { pasMetaLengteToe(result.slotData, blueprint.seoRegels); } catch (e) { /* inkorten mag het schrijven nooit blokkeren */ }
   return { ...result, imageWarning, linkWarning, siteTekstWarning, faqWarning, zoekvragenAantal, zoekvragenWarning, klantverhaalWarning, redactieWaarschuwing };
