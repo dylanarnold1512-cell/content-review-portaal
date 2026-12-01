@@ -228,6 +228,26 @@
       </section>`;
   }
 
+  const SC_KLEUR = { groen: 'p-pil-goed', oranje: 'p-pil-let-op', rood: 'p-pil-fout', uit: 'p-pil-neutraal' };
+  const SC_TEKST = { groen: 'Groen', oranje: 'Oranje', rood: 'Rood', uit: 'Uit' };
+  function systeemHtml() {
+    const e = escapeHtmlAdmin;
+    const sc = stand.systeem;
+    if (!sc) {
+      return `<section class="ck-kaart"><div class="ck-kaart-kop"><div><h2>Systeemcheck</h2><p>Machinekamer en onderdelen per klant</p></div></div><div class="ck-leeg">${stand.systeemFout ? `De systeemcheck kon niet worden geladen: ${e(stand.systeemFout)}` : 'De systeemcheck wordt geladen.'}</div></section>`;
+    }
+    const pil = (k) => `<span class="p-pil ${SC_KLEUR[k] || ''}">${SC_TEKST[k] || e(k)}</span>`;
+    const machine = (sc.machinekamer || []).map((m) => `<li class="ck-rij ck-sc-rij"><span class="ck-rij-tekst"><b>${e(m.naam)}</b><span>${e(m.tekst)}</span></span>${pil(m.kleur)}</li>`).join('');
+    const klanten = (sc.klanten || []).map((k) => `<li class="ck-sc-klant"><div class="ck-sc-kop"><b>${e(k.naam)}</b>${pil(k.kleur)}</div><div class="ck-sc-comps">${(k.componenten || []).map((c) => `<span class="ck-sc-comp" title="${e(c.tekst)}">${e(c.naam)} ${pil(c.kleur)}</span>`).join('')}</div></li>`).join('');
+    const waarschuwing = sc.opslagFout ? `<div class="ck-probleem">De uitkomst kon niet worden bewaard: ${e(sc.opslagFout)}</div>` : '';
+    return `<section class="ck-kaart" aria-labelledby="ckScKop">
+      <div class="ck-kaart-kop"><div><h2 id="ckScKop">Systeemcheck</h2><p>${sc.rood ? `${sc.rood} rood` : 'Niets rood'}, ${sc.oranje ? `${sc.oranje} oranje` : 'niets oranje'}. Gemeten om ${e(tijd(sc.bijgewerkt))}. Bij rood krijg je een Telegram.</p></div></div>
+      ${waarschuwing}
+      <h3 class="ck-sc-h">Machinekamer</h3><ul class="ck-lijst">${machine}</ul>
+      <h3 class="ck-sc-h">Per klant</h3><ul class="ck-lijst">${klanten}</ul>
+    </section>`;
+  }
+
   function teken() {
     const root = document.getElementById('viewCockpit');
     if (!root) return;
@@ -291,6 +311,7 @@
           ${gekozen ? '' : perKlantHtml(d.klanten)}
         </div>
       </div>
+      ${systeemHtml()}
       <details class="ck-uitleg-blok"><summary>Wat wordt er gecontroleerd</summary>
         <ul>
           <li><b>Te doen:</b> Pagr. pagina's die op jouw controle wachten of mislukt zijn, voorstellen en ideeën van klanten, blogideeën ter beoordeling, onboardingstappen die op jou wachten, FAQ aanpassingen die niet gelukt zijn en backlogpunten die op jou wachten.</li>
@@ -401,6 +422,8 @@
     } catch (err) {
       stand.fout = err.message;
     }
+    // De systeemcheck laadt los: een storing daarin mag de rest van de cockpit nooit blokkeren.
+    try { stand.systeem = await adminApi('/systeemcheck' + (ververs ? '?ververs=1' : '')); stand.systeemFout = ''; } catch (err) { stand.systeemFout = err.message; }
     stand.laden = false;
     zetTeller();
     if (huidig.view === 'cockpit') teken();

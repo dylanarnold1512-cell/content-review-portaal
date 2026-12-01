@@ -85,4 +85,5 @@ app.listen(PORT, () => {
   require('./src/lp/klantgegevens').start();
   if (typeof lpRoutes.startMaandPlan === 'function') lpRoutes.startMaandPlan();
   require('./src/lp/liveDatum').start();
+  require('./src/services/systeemcheck').start();
 });

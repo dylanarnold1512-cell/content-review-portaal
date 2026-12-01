@@ -12,6 +12,7 @@ const backlogService = require('../services/backlog');
 const lpKlantgegevens = require('../lp/klantgegevens');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const cockpitService = require('../services/cockpit');
+const systeemcheck = require('../services/systeemcheck');
 const rapportStart = require('../services/rapportStart');
 const rapportBulk = require('../services/rapportBulk');
 const rapportKlanten = require('../services/rapportKlanten');
@@ -86,6 +87,22 @@ router.get('/cockpit/samenvatting', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message, tekst: `Cockpit weekoverzicht kon niet worden gemaakt: ${err.message}` });
   }
+});
+
+// Systeemcheck: motorweergave met rood, oranje en groen per onderdeel. ?ververs=1 draait de controles opnieuw.
+router.get('/systeemcheck', requireAdmin, async (req, res) => {
+  try {
+    res.json(await systeemcheck.getSysteemcheck({ ververs: Boolean(req.query.ververs) }));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Voor de externe bewaker in n8n: draait de systeemcheck zelf nog? Geeft 503 als dat niet zo is, zodat n8n kan melden.
+router.get('/systeemcheck/gezond', async (req, res) => {
+  if (!(await n8nSleutelGeldig(String(req.get('x-n8n-api-key') || '')))) return res.status(401).json({ error: 'Geen toegang.' });
+  const g = systeemcheck.gezondheid();
+  res.status(g.ok ? 200 : 503).json(g);
 });
 
 // Oordeel over een blog uit de wekelijkse steekproef (goed of niet goed met opmerking).
