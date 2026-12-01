@@ -23,7 +23,7 @@ const HERINNERING_UREN = 24;
 const BEWAAKTE_WORKFLOWS = [
   { id: 'OFaqM2j9kr7LsjL1', naam: 'Kannibalisatie (wekelijks)', component: 'kannibalisatie', maxUren: 8 * 24 },
   { id: 'c3ijN25FN8Dm2X8M', naam: 'Linkbeheer (wekelijks)', component: 'links', maxUren: 8 * 24 },
-  { id: '8GpVS5PUXC9sDPeb', naam: 'AI meting (maandelijks)', component: 'ai_meting', maxUren: 40 * 24 },
+  { id: '8GpVS5PUXC9sDPeb', naam: 'AI meting (wekelijks, maandag)', component: 'ai_meting', maxUren: 8 * 24 },
   { id: 'jRS3dJpkQCDkJbuE', naam: 'Basecamp publicatie sync (dagelijks)', component: 'publicatie', maxUren: 36 },
   { id: 'fSzlxcOugBitYc8P', naam: 'PPExport publicatie sync (uurlijks)', component: 'publicatie', maxUren: 6 },
   { id: 'vSTJQb8L9tjUGMfu', naam: 'Prestatie orchestrator (dagelijks)', component: 'prestaties', maxUren: 36 },
@@ -370,6 +370,19 @@ async function draaiSysteemcheck(deps = {}) {
     machine: machinePerComponent,
     instellingen: {}
   }));
+
+  // Fase 3: eigen bewijs per klant voor Prestaties en AI meting. Kan het bewijs niet gelezen worden, dan wordt dat oranje, nooit groen.
+  try {
+    const bewijsModule = deps.klantBewijs || require('./klantBewijs');
+    const { tabellen, fouten: tabelFouten } = await bewijsModule.leesBewijsTabellen(deps.n8nGet || n8nGet);
+    const bewijs = bewijsModule.beoordeelKlanten({ klanten: klanten.map((k) => ({ id: k.klant, naam: k.naam })), tabellen, fouten: tabelFouten, nu });
+    for (const k of klanten) {
+      k.componenten = bewijsModule.pasBewijsToe(k.componenten, bewijs[k.klant], NIVEAU_GEWICHT);
+      k.kleur = slechtste(k.componenten.map((c) => c.kleur));
+    }
+  } catch (err) {
+    problemen.push(`Bewijs per klant kon niet worden gemeten: ${err.message}`);
+  }
 
   const onderdelen = [
     ...machineOnderdelen.map((m) => ({ sleutel: m.sleutel, titel: m.naam, kleur: m.kleur, tekst: m.tekst, klant: '', component: 'machinekamer' })),
