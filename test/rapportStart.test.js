@@ -71,3 +71,18 @@ test('start kan de Excel rapportage starten met handmatige velden', async () => 
   assert.equal(posts[0].get('field-5'), '8');
   assert.equal(posts[0].get('field-8'), 'test');
 });
+
+test('Digital Impact: Meta linkklikken en conversies gaan onder de nieuwe veldnaam mee, ook als ze onder de oude naam binnenkomen', async () => {
+  process.env.N8N_API_KEY = 'x';
+  const labels = ['Klant', 'Maand overschrijven (1-12, leeglaten = vorige maand)', 'Jaar overschrijven (bijv. 2026, leeglaten = huidig jaar)', 'Meta Ads - Linkklikken (handmatig, leeglaten = automatisch)', 'Meta Ads - Conversies (handmatig, leeglaten = automatisch, 0 mag)'];
+  const wf = { nodes: [{ type: 'n8n-nodes-base.formTrigger', parameters: { formFields: { values: labels.map((fieldLabel) => ({ fieldLabel })) } } }] };
+  const html = labels.map((l, i) => `<label for='field-${i}'>${l}</label>`).join('');
+  let posts = nepFetch(html, wf);
+  await start({ organisatieId: 'digital-impact', klant: 'Interfastfood', velden: { 'Meta Ads - Linkklikken (handmatig, leeglaten = automatisch)': '1245', 'Meta Ads - Conversies (handmatig, leeglaten = automatisch, 0 mag)': '0' } });
+  assert.equal(posts[0].get('field-3'), '1245');
+  assert.equal(posts[0].get('field-4'), '0');
+  posts = nepFetch(html, wf);
+  await start({ organisatieId: 'digital-impact', klant: 'SPAWW', velden: { 'Meta Ads - Klikken (handmatig, leeglaten = automatisch)': '51', 'Meta Ads - Conversies (handmatig, leeglaten = automatisch)': '9' } });
+  assert.equal(posts[0].get('field-3'), '51');
+  assert.equal(posts[0].get('field-4'), '9');
+});

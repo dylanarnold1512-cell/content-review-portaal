@@ -23,7 +23,7 @@ function zoekOrganisatie(id) {
 function configVoorScherm() {
   return ORGANISATIES.map((o) => ({
     id: o.id, naam: o.naam, klantLabel: o.klantLabel, klanten: o.klanten,
-    velden: o.velden.map((v) => ({ label: v.label, type: v.type, groep: v.groep, klanten: v.klanten || null }))
+    velden: o.velden.map((v) => ({ label: v.label, type: v.type, groep: v.groep, klanten: v.klanten || null, eerder: v.eerder || [] }))
   }));
 }
 
@@ -92,8 +92,16 @@ async function start({ organisatieId, klant, maand, jaar, velden, notities, toeg
     waarden[org.jaarLabel] = String(j);
   }
   const toegestaan = new Map(org.velden.filter((v) => !v.klanten || v.klanten.includes(klant)).map((v) => [v.label, v]));
+  // Een veld met een nieuwe naam in het n8n formulier: waarden onder de oude naam (bijvoorbeeld uit een bewaarde invoer) gaan mee onder de nieuwe.
+  const eerder = new Map();
+  org.velden.forEach((v) => (v.eerder || []).forEach((oud) => eerder.set(oud, v.label)));
   const ingevuld = {};
+  const aangeleverd = {};
   for (const [label, waarde] of Object.entries(velden || {})) {
+    const doel = eerder.get(label) || label;
+    if (aangeleverd[doel] === undefined || String(aangeleverd[doel]).trim() === '') aangeleverd[doel] = waarde;
+  }
+  for (const [label, waarde] of Object.entries(aangeleverd)) {
     if (!toegestaan.has(label)) continue;
     const tekst = String(waarde === null || waarde === undefined ? '' : waarde).trim().replace(',', '.');
     if (tekst === '') continue;

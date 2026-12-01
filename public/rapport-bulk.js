@@ -17,6 +17,16 @@
     try { const t = window.localStorage.getItem(sleutel()); if (t) staat.rijen = JSON.parse(t) || {}; } catch (err) { staat.rijen = {}; }
     const org = huidigeOrg();
     org.klanten.forEach((k) => { if (!staat.rijen[k]) staat.rijen[k] = { mee: true, velden: {} }; });
+    // Veld hernoemd in het n8n formulier: al ingevulde cijfers verhuizen mee naar de nieuwe naam.
+    org.velden.forEach((v) => (v.eerder || []).forEach((oud) => {
+      Object.values(staat.rijen).forEach((r) => {
+        if (r && r.velden && r.velden[oud] !== undefined) {
+          if (String(r.velden[v.label] || '').trim() === '') r.velden[v.label] = r.velden[oud];
+          delete r.velden[oud];
+        }
+      });
+    }));
+    bewaar();
   }
 
   function vorigeMaand() {

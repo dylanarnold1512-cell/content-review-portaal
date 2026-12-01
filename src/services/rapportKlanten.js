@@ -63,6 +63,19 @@ async function formulierKlanten(org) {
   }
 }
 
+// Alle veldnamen van het n8n formulier. Null als die niet te lezen zijn.
+async function formulierVelden(org) {
+  try {
+    const wf = await n8nGet(`/workflows/${org.workflowId}`);
+    const trigger = (wf.nodes || []).find((n) => n.type === 'n8n-nodes-base.formTrigger');
+    const velden = (trigger && trigger.parameters && trigger.parameters.formFields && trigger.parameters.formFields.values) || [];
+    const labels = velden.map((v) => String((v && v.fieldLabel) || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    return labels.length ? labels : null;
+  } catch (err) {
+    return null;
+  }
+}
+
 // Verschillen tussen de lijst die het portaal gebruikt en het n8n formulier, als leesbare meldingen.
 async function controle(klantenPerOrg) {
   const meldingen = [];
@@ -74,6 +87,12 @@ async function controle(klantenPerOrg) {
     const teveel = lijst.filter((k) => !form.includes(k));
     const mist = form.filter((k) => !lijst.includes(k));
     if (teveel.length) meldingen.push(`${org.naam}: ${teveel.join(', ')} staat in de klantenlijst maar niet in het n8n formulier. Starten lukt pas als het formulier is aangepast.`);
+    const formVelden = await formulierVelden(org);
+    if (formVelden) {
+      const norm = (t) => String(t).replace(/\s+/g, ' ').trim().toLowerCase();
+      const weg = org.velden.map((v) => v.label).filter((l) => !formVelden.some((f) => norm(f) === norm(l)));
+      if (weg.length) meldingen.push(`${org.naam}: de velden ${weg.map((l) => `"${l}"`).join(', ')} staan niet meer onder die naam in het n8n formulier. Starten met die velden lukt dan niet.`);
+    }
     if (mist.length) meldingen.push(`${org.naam}: ${mist.join(', ')} staat in het n8n formulier maar niet in de klantenlijst.`);
   }
   return meldingen;
