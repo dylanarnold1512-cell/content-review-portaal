@@ -44,6 +44,7 @@ const ORGANISATIES = [
       { label: 'Meta Ads - Conversies (handmatig, leeglaten = automatisch, 0 mag)', type: 'number', groep: 'Meta Ads', eerder: ['Meta Ads - Conversies (handmatig, leeglaten = automatisch)'] },
       { label: 'Meta Ads - Kosten euro (handmatig, leeglaten = automatisch)', type: 'number', groep: 'Meta Ads' },
       { label: 'LinkedIn Ads - Bereik (handmatig invullen)', type: 'number', groep: 'LinkedIn Ads' },
+      { label: 'SPAWW - LinkedIn Ads conversies (handmatig, leeglaten = automatisch, 0 mag)', type: 'number', groep: 'LinkedIn Ads', klanten: ['SPAWW'] },
       { label: 'J. van Doorn - Google Ads omzet overschrijven (euro, leeglaten = automatisch)', type: 'number', groep: 'J. van Doorn', klanten: ['J. van Doorn'] },
       { label: 'J. van Doorn - Contactformulier conversies overschrijven (leeglaten = automatisch)', type: 'number', groep: 'J. van Doorn', klanten: ['J. van Doorn'] },
       { label: 'J. van Doorn - Offerte conversies overschrijven (leeglaten = automatisch)', type: 'number', groep: 'J. van Doorn', klanten: ['J. van Doorn'] },

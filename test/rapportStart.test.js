@@ -86,3 +86,17 @@ test('Digital Impact: Meta linkklikken en conversies gaan onder de nieuwe veldna
   assert.equal(posts[0].get('field-3'), '51');
   assert.equal(posts[0].get('field-4'), '9');
 });
+
+test('SPAWW kan LinkedIn conversies handmatig meegeven, andere klanten niet', async () => {
+  process.env.N8N_API_KEY = 'x';
+  const li = 'SPAWW - LinkedIn Ads conversies (handmatig, leeglaten = automatisch, 0 mag)';
+  const labels = ['Klant', 'Maand overschrijven (1-12, leeglaten = vorige maand)', 'Jaar overschrijven (bijv. 2026, leeglaten = huidig jaar)', li];
+  const wf = { nodes: [{ type: 'n8n-nodes-base.formTrigger', parameters: { formFields: { values: labels.map((fieldLabel) => ({ fieldLabel })) } } }] };
+  const html = labels.map((l, i) => `<label for='field-${i}'>${l}</label>`).join('');
+  let posts = nepFetch(html, wf);
+  await start({ organisatieId: 'digital-impact', klant: 'SPAWW', velden: { [li]: '0' } });
+  assert.equal(posts[0].get('field-3'), '0');
+  posts = nepFetch(html, wf);
+  await start({ organisatieId: 'digital-impact', klant: 'UNIT45', velden: { [li]: '5' } });
+  assert.equal(posts[0].get('field-3'), null);
+});
