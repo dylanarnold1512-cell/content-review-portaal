@@ -26,7 +26,7 @@ const BEWAAKTE_WORKFLOWS = [
   { id: '8GpVS5PUXC9sDPeb', naam: 'AI meting (maandelijks)', component: 'ai_meting', maxUren: 40 * 24 },
   { id: 'jRS3dJpkQCDkJbuE', naam: 'Basecamp publicatie sync (dagelijks)', component: 'publicatie', maxUren: 36 },
   { id: 'fSzlxcOugBitYc8P', naam: 'PPExport publicatie sync (uurlijks)', component: 'publicatie', maxUren: 6 },
-  { id: 'vv8rtOobBopeQcfo', naam: 'Basecamp prestatie sync (dagelijks)', component: 'prestaties', maxUren: 36 },
+  { id: 'vSTJQb8L9tjUGMfu', naam: 'Prestatie orchestrator (dagelijks)', component: 'prestaties', maxUren: 36 },
   { id: 'WnrIvt3dEWeT0gCf', naam: 'Kwaliteitscheck (dagelijks)', component: 'techniek', maxUren: 36 }
 ];
 
@@ -168,6 +168,14 @@ async function meetWorkflow(w, deps = {}) {
   const get = deps.n8nGet || n8nGet;
   const nu = deps.nu || Date.now();
   try {
+    // Eerst: bestaat de workflow nog en staat hij aan? Een gearchiveerde of uitgezette workflow is nooit "gewoon nog niet gedraaid".
+    let wf = null;
+    try { wf = await get(`/workflows/${encodeURIComponent(w.id)}`); } catch (err) {
+      if (/\b404\b/.test(err.message)) return { sleutel: `machine:wf:${w.id}`, naam: w.naam, component: w.component, kleur: 'rood', tekst: 'Deze workflow bestaat niet meer in n8n' };
+    }
+    if (wf && (wf.isArchived || wf.active === false)) {
+      return { sleutel: `machine:wf:${w.id}`, naam: w.naam, component: w.component, kleur: 'rood', tekst: wf.isArchived ? 'Deze workflow is gearchiveerd' : 'Deze workflow staat uit' };
+    }
     const ok = await get(`/executions?workflowId=${encodeURIComponent(w.id)}&status=success&limit=1`);
     const laatste = ((ok.data || [])[0] || {}).startedAt || null;
     const b = beoordeelRun({ laatsteSucces: laatste, maxUren: w.maxUren, nu });
