@@ -104,7 +104,7 @@ async function voegSignaalToe(voorstellen, { fetchImpl } = {}) {
 }
 
 // Hoofdfunctie. aiFn en fetchImpl zijn te vervangen in tests.
-async function maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTekst, aiVragen, aiFn, fetchImpl, volumeFetch, volumeAan = true }) {
+async function maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTekst, aiVragen, aiFn, fetchImpl, volumeFetch, volumeAan = true, controleFn }) {
   const n = Math.max(1, Math.min(MAX_AANTAL, parseInt(aantal, 10) || 4));
   const bestaande = (bestaandePaginas || []).map((p) => p.titel).filter(Boolean);
   // We vragen iets meer dan nodig, zodat er na het weghalen van dubbelen nog genoeg overblijft.
@@ -119,7 +119,24 @@ async function maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTe
     plaats: String(v.plaats || '').trim(),
     reden: String(v.reden || '').trim()
   })).filter((v) => v.titel);
-  const { behouden, dubbel } = filterVoorstellen(schoon, bestaandePaginas);
+  const gefilterd = filterVoorstellen(schoon, bestaandePaginas);
+  const dubbel = gefilterd.dubbel;
+  let behouden = gefilterd.behouden;
+  // Kannibalisatie laag 1: ook de zoekintentie wordt gecontroleerd tegen bestaande pagina's en blogs. Lukt de controle niet
+  // (controleFn geeft null), dan gaat het plan door zoals voorheen.
+  if (typeof controleFn === 'function' && behouden.length) {
+    const kandidaten = behouden.map((v) => ({ titel: v.titel, hoofdkeyword: [v.dienst, v.plaats].filter(Boolean).join(' ').trim() || v.titel, cluster: '' }));
+    const uitkomsten = await controleFn(kandidaten);
+    if (Array.isArray(uitkomsten) && uitkomsten.length) {
+      const overig = [];
+      behouden.forEach((v, i) => {
+        const r = uitkomsten.find((x) => Number(x.index) === i);
+        if (!r || r.uitkomst === 'ok') { overig.push(v); return; }
+        dubbel.push({ ...v, reden: r.reden || 'Overlapt met bestaande inhoud', overlapt_met: r.overlapt_met || '', uitkomst: r.uitkomst, voorstel_invalshoek: r.voorstel_invalshoek || '' });
+      });
+      behouden = overig;
+    }
+  }
   const metSignaal = await voegSignaalToe(behouden.slice(0, n), { fetchImpl });
   // Volume alleen als de meting voor deze klant aan staat (kost geld per aanroep).
   const metVolume = volumeAan ? await voegVolumeToe(metSignaal, { fetchImpl: volumeFetch }) : metSignaal.map((v) => ({ ...v, volume: null }));

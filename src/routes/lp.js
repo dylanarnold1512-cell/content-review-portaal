@@ -45,6 +45,7 @@ const { bouwKlantRij, bouwTotalen } = require('../lp/pagrOverzicht');
 const maandplan = require('../lp/maandplan');
 const { pushDraft, deletePage: deleteWpPage, restorePage: herstelWpPage, searchMedia, uploadMedia, listSitePages, haalPaginaStatussen, siteNaam, haalLiveDatums } = require('../lp/wordpress');
 const blogLinks = require('../lp/blogLinks');
+const onderwerpControle = require('../lp/onderwerpControle');
 const { vindTekst, vervangTekst, vulPlaatshouders } = require('../lp/tekstVervangen');
 const onderdeel = require('../lp/onderdeelOvernemen');
 
@@ -875,7 +876,7 @@ async function maakMaandPlan(klant, { forceer } = {}) {
   let aiVragen = [];
   if (inst.paginameting) { try { aiVragen = await meting.haalAiVragen(getLpClient(klant).profile.naam); } catch (e) { aiVragen = []; } }
   const aantal = Number(inst.paginasPerMaand) > 0 ? Number(inst.paginasPerMaand) : 4;
-  const uit = await plan.maakPlanVoorstel({ klant, aantal, wens: '', bestaandePaginas, klantTekst, aiVragen, aiFn: ai.callOpenAi, volumeAan: Boolean(inst.paginameting) });
+  const uit = await plan.maakPlanVoorstel({ klant, aantal, wens: '', bestaandePaginas, klantTekst, aiVragen, aiFn: ai.callOpenAi, volumeAan: Boolean(inst.paginameting), controleFn: await maakOnderwerpControle(klant, bestaandePaginas) });
   // De AI kiest per voorstel een sjabloon, zodat een sjabloon voor een bepaald soort pagina (bijvoorbeeld per plaats) niet
   // op elke pagina terugkomt. In de planlijst kun je het per voorstel wijzigen.
   const sjabloonInfo = [];
@@ -1173,6 +1174,16 @@ router.post('/plan/vraag', requireLpInternal, async (req, res) => {
   }
 });
 
+// Kannibalisatie laag 1 voor het plan: de controle krijgt de bestaande pagina's en de blogs van de klant mee.
+// De blogs komen van de WordPress site (zoals bij de bloglinks). Lukt dat niet, dan gaan alleen de pagina's mee.
+async function maakOnderwerpControle(klant, bestaandePaginas) {
+  const client = getLpClient(klant);
+  let blogs = [];
+  try { blogs = await blogLinks.haalBlogs(client.profile); } catch (e) { blogs = []; }
+  const bestaand = onderwerpControle.bouwBestaand({ paginas: bestaandePaginas, blogs });
+  return (kandidaten) => onderwerpControle.controleerOnderwerpen({ klantNaam: client.profile.naam, kandidaten, bestaand });
+}
+
 // Het plan (Pagr. stap 3): de AI stelt pagina's voor, Dylan keurt goed. Het voorstel zelf wordt niet opgeslagen.
 router.post('/plan/voorstel', requireLpInternal, async (req, res) => {
   try {
@@ -1186,7 +1197,7 @@ router.post('/plan/voorstel', requireLpInternal, async (req, res) => {
     if (inst.paginameting) {
       try { aiVragen = await meting.haalAiVragen(getLpClient(klant).profile.naam); } catch (e) { aiVragen = []; }
     }
-    const uit = await plan.maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTekst, aiVragen, aiFn: ai.callOpenAi, volumeAan: Boolean(inst.paginameting) });
+    const uit = await plan.maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTekst, aiVragen, aiFn: ai.callOpenAi, volumeAan: Boolean(inst.paginameting), controleFn: await maakOnderwerpControle(klant, bestaandePaginas) });
     res.json(uit);
   } catch (err) {
     res.status(400).json({ error: err.message });
