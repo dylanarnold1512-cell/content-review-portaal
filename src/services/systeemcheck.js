@@ -15,7 +15,7 @@ const DAG = 24 * UUR;
 
 const N8N_BASE_URL = (process.env.N8N_BASE_URL || 'https://n8n.advertisr.nl').replace(/\/+$/, '');
 const TABEL_ID = process.env.N8N_SYSTEEMCONTROLE_TABLE_ID || 'owZqW4vVABxdCN6c';
-const TELEGRAM_CHAT_ID = process.env.TELEGRAM_ALERT_CHAT_ID || '-5035430754';
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_ALERT_CHAT_ID || '-5566675177';
 const ONDERWERPCONTROLE_PAD = process.env.N8N_ONDERWERPCONTROLE_PATH || 'onderwerpcontrole-7f3a9c2e41b8d605';
 const HERINNERING_UREN = 24;
 
