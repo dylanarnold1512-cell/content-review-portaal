@@ -663,6 +663,15 @@ async function bouwCockpit() {
       const gepubliceerd = (config.statusValues && config.statusValues.published) || 'Gepubliceerd';
       blogs.filter((b) => b.status === gepubliceerd && b.liveUrl && binnenDagen(b.publicatiedatum, BLOG.steekproefDagen, nu))
         .forEach((b) => steekproefKandidaten.push({ klantId: inst.id, klantNaam: inst.naam, blogId: b.id, titel: b.titel, url: b.liveUrl, datum: b.publicatiedatum }));
+      // Paginabron van de nieuwste live blogs (canonical, title, meta, noindex, h1, robots en sitemap).
+      if (process.env.PAGINACONTROLE !== 'uit') {
+        const nieuwste = blogs.filter((b) => b.status === gepubliceerd && b.liveUrl)
+          .sort((a, b) => String(b.publicatiedatum || '').localeCompare(String(a.publicatiedatum || '')))
+          .slice(0, 2).map((b) => ({ url: b.liveUrl, titel: b.titel }));
+        try { rij.signalen.push(...await require('./paginaControle').signalenVoorKlant(nieuwste)); } catch (err) {
+          rij.signalen.push({ soort: 'techniek', niveau: 'oranje', tekst: `Paginabron kon niet worden gecontroleerd: ${err.message}`, details: [] });
+        }
+      }
     } catch (err) {
       rij.signalen.push({ soort: 'techniek', niveau: 'rood', tekst: `Notion planning kon niet worden gelezen: ${err.message}`, details: [] });
     }

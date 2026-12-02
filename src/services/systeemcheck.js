@@ -58,7 +58,7 @@ function slechtste(kleuren) {
 // Zet een signaal uit de cockpit om naar het onderdeel waar het bij hoort.
 function componentVanSignaal(s) {
   const t = String((s && s.tekst) || '');
-  if (/geblokkeerd|niet in Google|noindex|canonical/i.test(t)) return 'veiligheid';
+  if (/geblokkeerd|niet in Google|noindex|canonical|paginabron/i.test(t)) return 'veiligheid';
   if (/interne link/i.test(t)) return 'links';
   if (/kannibalisatie/i.test(t)) return 'kannibalisatie';
   if (/AI meting|AI zichtbaarheid/i.test(t)) return 'ai_meting';
