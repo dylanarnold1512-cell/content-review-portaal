@@ -14,9 +14,11 @@ const MIN_TUSSEN_HERSTARTS_UUR = 6;
 const MAX_LEEFTIJD_FOUT_UUR = 24;
 
 // Alleen workflows waarvan een herstart geen dubbele gevolgen heeft. AI meting kost geld per aanroep en blijft er buiten.
+// Kannibalisatie (OFaqM2j9kr7LsjL1) en Linkbeheer (c3ijN25FN8Dm2X8M) staan hier bewust niet in (2-12-2026):
+// ze passen live klantpagina's aan. n8n start een herstart bij de mislukte node met de oude gegevens van die run,
+// dus een link kan dan dubbel of zonder de nieuwste controles worden geplaatst. Hun wekelijkse run is de herstart,
+// en een mislukte run blijft rood zodat Dylan het ziet.
 const HERSTARTBAAR = new Set([
-  'OFaqM2j9kr7LsjL1', // Kannibalisatie
-  'c3ijN25FN8Dm2X8M', // Linkbeheer
   'jRS3dJpkQCDkJbuE', // Basecamp publicatie sync
   'fSzlxcOugBitYc8P', // PPExport publicatie sync
   'vSTJQb8L9tjUGMfu', // Prestatie orchestrator
