@@ -115,3 +115,9 @@ test('meetWorkflow: gearchiveerd, uitgezet of verdwenen is rood', async () => {
 test('gezondheid: nog niet gedraaid is niet ok', () => {
   assert.strictEqual(sc.gezondheid().ok, false);
 });
+
+test('een melding van de paginabron hoort bij Veiligheid', () => {
+  const sc = require('../src/services/systeemcheck');
+  assert.equal(sc.componentVanSignaal({ soort: 'blog', tekst: 'Paginabron van de nieuwste live blogs: er staat geen canonical' }), 'veiligheid');
+  assert.equal(sc.componentVanSignaal({ soort: 'blog', tekst: 'Paginabron van de site: robots.txt blokkeert alles' }), 'veiligheid');
+});
