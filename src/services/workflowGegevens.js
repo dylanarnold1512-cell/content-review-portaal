@@ -162,7 +162,9 @@ function bouwControle({ rij, clientId, portaalStatus, portaalStatusIngesteld }) 
   if (!cms || cms === 'wordpress') {
     voeg(!leeg(w.wp_url) && !leeg(w.wp_username) && g.wp_app_password, true, 'WordPress gegevens zijn ingevuld.', 'WordPress website, gebruikersnaam of applicatiewachtwoord ontbreekt.');
   } else {
-    voeg(!leeg(rij.cms_config) && !leeg(rij.cms_token), true, `Koppeling met ${cmsNaam} is ingevuld.`, `De koppeling met ${cmsNaam} is niet compleet: de gegevens om in te loggen ontbreken.`);
+    const cmsToken = cms === 'sanity' ? rij.sanity_token : rij.cms_token;
+    const sanityIdOk = cms !== 'sanity' || (!leeg(rij.sanity_project_id) && !leeg(rij.sanity_dataset));
+    voeg(!leeg(rij.cms_config) && !leeg(cmsToken) && sanityIdOk, true, `Koppeling met ${cmsNaam} is ingevuld.`, `De koppeling met ${cmsNaam} is niet compleet: de gegevens om in te loggen ontbreken.`);
   }
   voeg(g.notion_database_id && g.notion_token, true, 'Notion database en token zijn ingevuld.', 'De koppeling met Notion is niet compleet: de database of de sleutel ontbreekt.');
   voeg(!leeg(w.taal), false, `Taal: ${w.taal}.`, 'Taal is niet ingevuld.');
