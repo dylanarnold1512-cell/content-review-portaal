@@ -84,3 +84,11 @@ test('faq_modus: alleen uit of aan mag worden opgeslagen', () => {
 test('faq_html_sjabloon is een bewerkbaar tekstveld', () => {
   assert.equal(w.valideerVeld('faq_html_sjabloon', ' <div>{{vragen}}</div> '), '<div>{{vragen}}</div>');
 });
+
+test('Sanity klant met sanity_token en project is compleet, zonder token is het rood', () => {
+  const sanity = { ...basisRij, cms_type: 'sanity', cms_config: '{"defaultCategory":"x"}', sanity_project_id: 'p1', sanity_dataset: 'production', sanity_token: 'geheim' };
+  const regel = (rij) => stuur(rij).find((r) => /Sanity/.test(r.tekst));
+  assert.equal(regel(sanity).ok, true);
+  assert.equal(regel({ ...sanity, sanity_token: '' }).ok, false);
+  assert.equal(regel({ ...sanity, sanity_project_id: '' }).ok, false);
+});
