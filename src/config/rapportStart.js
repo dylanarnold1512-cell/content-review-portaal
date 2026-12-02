@@ -64,7 +64,7 @@ const ORGANISATIES = [
     workflowId: '2tEYqFw97hucE6v9',
     formPad: 'hot-rapportage',
     klantLabel: 'Domein',
-    klanten: ['Data Talents', 'Dev Talents', 'Digital Talents', 'Engi Talents', 'Business Solutions Talents', 'Integration & Application Talents', 'IT Infra Talents', 'IT Test Talents', 'HR Talents', 'Leadership Talents', 'L&D Talents', 'Project & Change Talents', 'Public Talents', 'AI Talents', 'SMC Amsterdam', 'SMC Rotterdam', 'StartDock', 'Basecamp Utrecht'],
+    klanten: ['Data Talents', 'Dev Talents', 'Digital Talents', 'Engi Talents', 'Business Solutions Talents', 'Integration & Application Talents', 'IT Infra Talents', 'IT Test Talents', 'HR Talents', 'Leadership Talents', 'L&D Talents', 'Project & Change Talents', 'Public Talents', 'AI Talents', 'SMC Amsterdam', 'SMC Rotterdam', 'StartDock', 'Basecamp Utrecht', 'Solar Strategy'],
     maandLabel: MAAND,
     jaarLabel: JAAR,
     velden: [
@@ -72,7 +72,9 @@ const ORGANISATIES = [
       { label: 'Google Ads conversies handmatig (leeglaten = automatisch)', type: 'number', groep: 'Google Ads' },
       { label: 'Totale website conversies handmatig (leeglaten = automatisch)', type: 'number', groep: 'Website' },
       { label: 'Sollicitatie verzonden handmatig (leeglaten = automatisch)', type: 'number', groep: 'Website' },
-      { label: 'Formulier verzonden handmatig (leeglaten = automatisch)', type: 'number', groep: 'Website' }
+      { label: 'Formulier verzonden handmatig (leeglaten = automatisch)', type: 'number', groep: 'Website' },
+      { label: 'Postcode ingevuld handmatig (alleen Solar Strategy, leeglaten = automatisch)', type: 'number', groep: 'Solar Strategy', klanten: ['Solar Strategy'] },
+      { label: 'Offerte aanvragen handmatig (alleen Solar Strategy, leeglaten = automatisch)', type: 'number', groep: 'Solar Strategy', klanten: ['Solar Strategy'] }
     ],
     notitiesLabel: 'Notities'
   },
