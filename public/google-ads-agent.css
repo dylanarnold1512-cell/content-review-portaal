@@ -44,3 +44,11 @@
 
 .gaa-notities { margin: 12px 0 0; }
 .gaa-notitie { background: #fff; border: 1px solid var(--border); border-radius: var(--p-hoek-m); padding: 10px 14px; margin-top: 8px; font-size: 13px; }
+
+.gaa-vragen { margin: 12px 0 0; }
+.gaa-vragen h2 { font-size: 15px; margin: 0 0 4px; }
+.gaa-uitleg { margin: 0 0 8px; font-size: 13px; color: var(--p-tekst-zacht); }
+.gaa-vraag { background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--p-let-op); border-radius: var(--p-hoek-m); padding: 12px 14px; margin-bottom: 8px; }
+.gaa-vraag-tekst { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+.gaa-opties { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; }
+.gaa-antwoord { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--p-rand-sterk); border-radius: var(--p-hoek-m); margin-bottom: 8px; box-sizing: border-box; }
