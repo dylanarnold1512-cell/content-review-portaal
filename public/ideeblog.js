@@ -1,13 +1,29 @@
-// Bloggenerator-tabblad: de klant schrijft zelf een extra blog. Alle regels worden op de server gecontroleerd,
-// dit script toont alleen de agenda, de meldingen en verstuurt het idee.
+// Bloggenerator-tabblad: de klant schrijft zelf een extra blog, in vijf stappen. Alle regels worden op de server
+// gecontroleerd, dit script toont de stappen, de agenda en de meldingen en verstuurt het idee.
 (function () {
   let clientId = '';
   let dagen = [];
+  let instellingen = {};
+  let laadFout = '';
+  let controle = null; // uitkomst van de servercontrole bij stap 5, null = bezig of nog niet gedaan
+  let bezig = false;
   const MIN_WOORDEN = 20;
+  const MIN_TITEL = 5;
+  const NAMEN = ['Onderwerp', 'Feiten', 'Zoekwoord', 'Datum', 'Controle'];
+  const leegIdee = () => ({ stap: 1, titel: '', feiten: '', zoekwoord: '', datum: '', klaar: false, klaarDatum: '' });
+  const st = leegIdee();
   const el = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
-  const DAGEN = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+  const DAGKOP = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
+  const DAGNAMEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
+  const TIPS = [
+    ['Hou het concreet', 'Een titel met een plaats, een product of een moment werkt het best. Bijvoorbeeld een actie, een evenement of een vraag die gasten vaak stellen.'],
+    ['Jouw feiten leiden', 'Alles wat je hier opschrijft komt in de blog. Wij verzinnen niets bij. Hoe meer details, hoe sterker en eigener de tekst.'],
+    ['Overslaan mag', 'Denk aan wat een gast in Google zou typen. Twijfel je, laat het leeg. Wij kiezen dan een zoekwoord met zoekvolume.'],
+    ['Waarom niet elke dag?', 'Blogs krijgen ruimte tussen elkaar, zodat ze elkaar niet verdringen in Google. Groene dagen zijn dagen waarop dat past.'],
+    ['Nog aanpassen kan nu', 'Na het versturen schrijven wij de blog op de gekozen dag. Wil je daarna iets wijzigen, dan doe je dat tijdens de controle.']
+  ];
 
   async function api(pad, opties) {
     const res = await fetch('/api/' + clientId + pad, opties);
@@ -18,89 +34,204 @@
   function post(pad, body) {
     return api(pad, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   }
-  function datumNl(iso) {
+  function datumDelen(iso) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
-    return m ? Number(m[3]) + ' ' + MAANDEN[Number(m[2]) - 1] + ' ' + m[1] : '';
+    if (!m) return null;
+    const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+    return { jaar: Number(m[1]), maand: Number(m[2]) - 1, dag: Number(m[3]), weekdag: dt.getUTCDay() };
+  }
+  function datumLang(iso) {
+    const d = datumDelen(iso);
+    return d ? DAGNAMEN[d.weekdag] + ' ' + d.dag + ' ' + MAANDEN[d.maand] : '';
   }
   function telWoorden(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
   function invoer() {
-    return { titel: el('ibTitel').value.trim(), feiten: el('ibFeiten').value.trim(), hoofdkeyword: el('ibZoekwoord').value.trim(), gewenstDatum: el('ibDatum').value };
+    return { titel: st.titel.trim(), feiten: st.feiten.trim(), hoofdkeyword: st.zoekwoord.trim(), gewenstDatum: st.datum };
+  }
+  function magVerder() {
+    if (st.stap === 1) return st.titel.trim().length >= MIN_TITEL;
+    if (st.stap === 2) return telWoorden(st.feiten) >= MIN_WOORDEN;
+    if (st.stap === 4) return Boolean(st.datum);
+    return true;
+  }
+  function tegoedTekst() { return 'Je kunt ' + (instellingen.ideeenPerWeek || 1) + ' eigen blog per week laten schrijven.'; }
+
+  function tekenStappen() {
+    const items = NAMEN.map((naam, i) => {
+      const nr = i + 1;
+      const klaar = nr < st.stap;
+      const actief = nr === st.stap;
+      const cls = 'ib-stap-knop' + (klaar ? ' klaar' : '') + (actief ? ' actief' : '');
+      return '<li><button type="button" class="' + cls + '" data-ga="' + nr + '"' + (klaar ? '' : ' tabindex="-1"') + ' aria-label="Stap ' + nr + ', ' + naam + '"' + (actief ? ' aria-current="step"' : '') + '><span class="ib-cirkel">' + (klaar ? '✓' : nr) + '</span><span>' + naam + '</span></button>' + (nr < 5 ? '<span class="ib-streep"></span>' : '') + '</li>';
+    }).join('');
+    return '<ol class="ib-stappen">' + items + '</ol>';
   }
 
-  function tekenAgenda() {
-    const wrap = el('ibAgenda');
-    if (!dagen.length) { wrap.innerHTML = ''; return; }
-    const gekozen = el('ibDatum').value;
-    const eerste = new Date(dagen[0].datum + 'T12:00:00Z');
-    const lead = (eerste.getUTCDay() + 6) % 7;
-    let html = DAGEN.map((d) => '<span class="ib-kop">' + d + '</span>').join('');
-    html += '<span></span>'.repeat(lead);
-    let maand = -1;
-    dagen.forEach((d) => {
-      const dt = new Date(d.datum + 'T12:00:00Z');
-      const dagNr = dt.getUTCDate();
-      const label = dagNr === 1 || maand === -1 ? '<span class="ib-maand">' + MAANDEN[dt.getUTCMonth()] + '</span>' : '';
-      maand = dt.getUTCMonth();
-      const cls = 'ib-dag ' + (d.vrij ? 'ib-vrij' : 'ib-bezet') + (d.datum === gekozen ? ' ib-gekozen' : '');
-      html += label + '<button type="button" class="' + cls + '" data-datum="' + d.datum + '"' + (d.vrij ? '' : ' disabled') + ' title="' + esc(redenTekst(d)) + '">' + dagNr + '</button>';
-    });
-    wrap.innerHTML = html;
-    wrap.querySelectorAll('button.ib-vrij').forEach((b) => b.addEventListener('click', () => kies(b.dataset.datum)));
-  }
   function redenTekst(d) {
     if (d.vrij) return 'Vrij';
     return { te_vroeg: 'Te vroeg, de blog moet eerst geschreven worden', zelfde_dag: 'Er staat al een blog', te_dichtbij: 'Te dicht bij een andere blog', week_vol: 'Deze week zit vol' }[d.reden] || 'Niet beschikbaar';
   }
-  function kies(datum) {
-    el('ibDatum').value = datum;
-    el('ibGekozen').textContent = 'Gekozen: ' + datumNl(datum);
-    tekenAgenda();
-    zetKnop(false);
+  function tekenAgenda() {
+    if (laadFout) return '<p class="ib-melding fout">' + esc(laadFout) + '</p>';
+    if (!dagen.length) return '<p class="ib-melding neutraal">De agenda wordt geladen.</p>';
+    const perMaand = [];
+    dagen.forEach((d) => {
+      const dl = datumDelen(d.datum);
+      if (!dl) return;
+      const sleutel = dl.jaar + '-' + dl.maand;
+      let groep = perMaand[perMaand.length - 1];
+      if (!groep || groep.sleutel !== sleutel) { groep = { sleutel, jaar: dl.jaar, maand: dl.maand, eerste: dl.weekdag, dagen: [] }; perMaand.push(groep); }
+      groep.dagen.push({ d, dl });
+    });
+    return perMaand.map((g) => {
+      const lead = (g.eerste + 6) % 7;
+      let html = '<div class="ib-maandnaam">' + MAANDEN[g.maand] + ' ' + g.jaar + '</div><div class="ib-agenda">';
+      html += DAGKOP.map((k) => '<span class="ib-kop">' + k + '</span>').join('');
+      html += '<span class="ib-leeg"></span>'.repeat(lead);
+      g.dagen.forEach(({ d, dl }) => {
+        const gekozen = d.datum === st.datum;
+        const cls = 'ib-dag ' + (d.vrij ? 'ib-vrij' : 'ib-bezet') + (gekozen ? ' ib-gekozen' : '');
+        const aria = DAGNAMEN[dl.weekdag] + ' ' + dl.dag + ' ' + MAANDEN[dl.maand] + (d.vrij ? '' : ', ' + redenTekst(d).toLowerCase());
+        html += '<button type="button" class="' + cls + '" data-datum="' + esc(d.datum) + '"' + (d.vrij ? '' : ' disabled') + ' aria-label="' + esc(aria) + '" aria-pressed="' + gekozen + '" title="' + esc(redenTekst(d)) + '">' + dl.dag + '</button>';
+      });
+      return html + '</div>';
+    }).join('');
   }
-  function zetKnop(aan) { el('ibVerstuur').disabled = !aan; }
 
-  function toonMeldingen(uitkomst) {
-    const box = el('ibMeldingen');
-    const delen = [];
-    (uitkomst.blokkades || []).forEach((b) => delen.push('<p class="ib-fout">' + esc(b.melding) + '</p>'));
-    (uitkomst.waarschuwingen || []).forEach((w) => delen.push('<p class="ib-let-op">' + esc(w.melding) + '</p>'));
-    if (uitkomst.ok && !(uitkomst.waarschuwingen || []).length) delen.push('<p class="ib-goed">Dit kan. Klik op Schrijf mijn blog.</p>');
-    box.innerHTML = delen.join('');
+  function tekenControle() {
+    if (!controle) return '<div class="ib-melding neutraal"><p>Even controleren of dit kan.</p></div>';
+    const fouten = (controle.blokkades || []).map((b) => '<p>' + esc(b.melding) + '</p>');
+    if (fouten.length) return '<div class="ib-melding fout">' + fouten.join('') + '</div>';
+    const wl = (controle.waarschuwingen || []).map((w) => '<p>' + esc(w.melding) + '</p>');
+    if (wl.length) return '<div class="ib-melding let-op">' + wl.join('') + '</div>';
+    return '<div class="ib-melding goed"><p>We hebben je idee gecontroleerd. Dit kan.</p></div>';
   }
 
-  async function controleer() {
-    const knop = el('ibControleer');
-    knop.disabled = true;
-    try {
-      const uitkomst = await post('/ideeblog/controle', invoer());
-      toonMeldingen(uitkomst);
-      zetKnop(Boolean(uitkomst.ok));
-      return uitkomst;
-    } catch (err) {
-      el('ibMeldingen').innerHTML = '<p class="ib-fout">' + esc(err.message) + '</p>';
-      return null;
-    } finally { knop.disabled = false; }
+  function stapInhoud() {
+    if (st.stap === 1) {
+      return '<div class="ib-stapnr">Stap 1 van 5</div><h2>Waar gaat de blog over?</h2>' +
+        '<label class="ib-uitleg" for="ibTitel">Een korte titel of onderwerp is genoeg.</label>' +
+        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: Kerstbomen kopen bij Hostel Roots">';
+    }
+    if (st.stap === 2) {
+      return '<div class="ib-stapnr">Stap 2 van 5</div><h2>Wat moet erin staan?</h2>' +
+        '<label class="ib-uitleg" for="ibFeiten">Data, tijden, prijzen, wat er te doen is, voor wie het is. Schrijf het zoals het in je hoofd zit.</label>' +
+        '<textarea id="ibFeiten" class="ib-veld" rows="9" maxlength="5000" placeholder="Bijvoorbeeld: Zaterdag 12 december is onze kerstborrel, vanaf 16.00 uur. De kerstbomen zijn te koop tot zondag 13 december...">' + esc(st.feiten) + '</textarea>' +
+        '<div><div class="ib-balk"><div id="ibBalk"></div></div><div class="ib-teller" id="ibTeller"></div></div>';
+    }
+    if (st.stap === 3) {
+      return '<div class="ib-stapnr">Stap 3 van 5, optioneel</div><h2>Waar zouden mensen op zoeken?</h2>' +
+        '<label class="ib-uitleg" for="ibZoekwoord">Dit helpt de blog gevonden te worden in Google. Weet je het niet? Laat het leeg, dan kiezen wij.</label>' +
+        '<input id="ibZoekwoord" type="text" class="ib-veld" maxlength="100" value="' + esc(st.zoekwoord) + '" placeholder="Bijvoorbeeld: kerstboom kopen Tilburg">';
+    }
+    if (st.stap === 4) {
+      return '<div class="ib-stapnr">Stap 4 van 5</div><h2>Op welke dag schrijven wij de blog?</h2>' +
+        '<p class="ib-uitleg">Kies een groene dag. We schrijven in de ochtend, daarna staat hij ter controle bij Blogs. Keur je hem goed, dan gaat hij de volgende ochtend om 11.00 uur live.</p>' +
+        tekenAgenda() +
+        '<div class="ib-legenda"><span><i class="l-vrij"></i>Vrij</span><span><i class="l-bezet"></i>Niet beschikbaar</span><span><i class="l-gekozen"></i>Jouw keuze</span></div>';
+    }
+    const n = telWoorden(st.feiten);
+    const kort = st.feiten.length > 140 ? st.feiten.slice(0, 140) + '...' : st.feiten;
+    const rij = (label, waarde, naar) => '<div class="ib-ov-rij"><div><div class="ib-ov-label">' + label + '</div><div class="ib-ov-waarde">' + esc(waarde) + '</div></div><button type="button" class="ib-aanpas" data-ga="' + naar + '">Aanpassen</button></div>';
+    return '<div class="ib-stapnr">Stap 5 van 5</div><h2>Klopt dit allemaal?</h2>' +
+      '<div class="ib-overzicht">' + rij('Onderwerp', st.titel, 1) + rij('Jouw feiten, ' + n + ' woorden', kort, 2) + rij('Zoekwoord', st.zoekwoord.trim() || 'Geen, wij kiezen', 3) + rij('Wij schrijven op', datumLang(st.datum), 4) + '</div>' +
+      tekenControle();
+  }
+
+  function tekenWizard() {
+    const tip = TIPS[st.stap - 1];
+    const laatste = st.stap === 5;
+    const volgendeTekst = st.stap === 3 && !st.zoekwoord.trim() ? 'Overslaan' : 'Volgende';
+    const knop = laatste
+      ? '<button type="button" class="ib-hoofd" id="ibVerstuur"' + (controle && controle.ok && !bezig ? '' : ' disabled') + '>' + (bezig ? 'Bezig...' : 'Schrijf mijn blog') + '</button>'
+      : '<button type="button" class="ib-hoofd" id="ibVolgende"' + (magVerder() ? '' : ' disabled') + '>' + volgendeTekst + '</button>';
+    return tekenStappen() +
+      '<div class="ib-rij"><section class="ib-kaart">' + stapInhoud() +
+      '<div class="ib-acties"><button type="button" class="ib-terug' + (st.stap > 1 ? '' : ' verborgen') + '" id="ibTerug">Vorige</button>' + knop + '</div></section>' +
+      '<aside class="ib-zij"><div class="ib-zij-kaart"><div class="ib-zij-kop ai">Tip bij deze stap</div><div class="ib-zij-titel">' + tip[0] + '</div><div class="ib-zij-tekst">' + tip[1] + '</div></div>' +
+      '<div class="ib-zij-kaart"><div class="ib-zij-kop">Jouw tegoed</div><div class="ib-zij-tekst" id="ibTegoed">' + esc(tegoedTekst()) + '</div></div></aside></div>';
+  }
+
+  function tekenKlaar() {
+    const dl = datumLang(st.klaarDatum);
+    const kolom = (nr, kleur, achter, lijn) => '<div class="ib-tijd-kolom"><span class="ib-tijd-nr" style="background:' + achter + ';color:' + kleur + '">' + nr + '</span>' + (lijn ? '<span class="ib-tijd-lijn"></span>' : '') + '</div>';
+    return '<section class="ib-klaar-kaart"><div class="ib-klaar-kop"><div class="ib-vink"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>' +
+      '<div><h2>Gelukt, je idee is binnen</h2><p>We schrijven je blog op ' + esc(dl) + '.</p></div></div>' +
+      '<div><div class="ib-verder-kop">Zo gaat het verder</div>' +
+      '<div class="ib-tijdlijn">' + kolom(1, 'var(--p-goed)', 'var(--p-goed-zacht)', true) + '<div class="ib-tijd-tekst"><b>Wij schrijven je blog</b><span>Op ' + esc(dl) + ', in de ochtend. Op basis van jouw feiten.</span></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(2, 'var(--p-let-op)', 'var(--p-let-op-zacht)', true) + '<div class="ib-tijd-tekst"><b>Jij krijgt een mail om hem te controleren</b><span>Je leest hem bij Blogs. Past er iets niet? Laat het ons weten, dan passen we hem aan.</span></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(3, 'var(--p-plan)', 'var(--p-plan-zacht)', false) + '<div class="ib-tijd-tekst"><b>Na goedkeuren gaat hij live</b><span>De eerstvolgende ochtend om 11.00 uur.</span></div></div></div>' +
+      '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" id="ibNaarBlogs">Naar Blogs</button><button type="button" class="ib-licht" id="ibOpnieuw">Nog een idee invullen</button></div>' +
+      '<div class="ib-voet">Een volgende eigen blog kan weer vanaf volgende week.</div></section>';
+  }
+
+  function werkBij() {
+    const k = el('ibVolgende');
+    if (k) k.disabled = !magVerder();
+    const t = el('ibTeller');
+    if (t) {
+      const n = telWoorden(st.feiten);
+      t.textContent = n === 0 ? 'Begin gewoon met typen. Je hebt minstens ' + MIN_WOORDEN + ' woorden nodig.' : n < MIN_WOORDEN ? n + ' woorden. Nog ' + (MIN_WOORDEN - n) + ' te gaan voor een goede blog.' : n + ' woorden. Goed, hier kunnen we mee werken.';
+      t.classList.toggle('goed', n >= MIN_WOORDEN);
+      const b = el('ibBalk');
+      b.style.width = Math.min(100, Math.round((n / MIN_WOORDEN) * 100)) + '%';
+      b.classList.toggle('vol', n >= MIN_WOORDEN);
+    }
+  }
+
+  function koppel() {
+    const root = el('ibRoot');
+    root.querySelectorAll('[data-ga]').forEach((b) => b.addEventListener('click', () => { const nr = Number(b.dataset.ga); if (nr < st.stap) naarStap(nr); }));
+    root.querySelectorAll('button.ib-vrij').forEach((b) => b.addEventListener('click', () => { st.datum = b.dataset.datum; teken(); }));
+    const veld = (id, sleutel) => { const e = el(id); if (e) e.addEventListener('input', () => { st[sleutel] = e.value; werkBij(); }); };
+    veld('ibTitel', 'titel'); veld('ibFeiten', 'feiten'); veld('ibZoekwoord', 'zoekwoord');
+    const volgende = el('ibVolgende');
+    if (volgende) volgende.addEventListener('click', () => { if (magVerder()) naarStap(st.stap + 1); });
+    const terug = el('ibTerug');
+    if (terug) terug.addEventListener('click', () => { if (st.stap > 1) naarStap(st.stap - 1); });
+    const verstuurKnop = el('ibVerstuur');
+    if (verstuurKnop) verstuurKnop.addEventListener('click', verstuur);
+    const naarBlogs = el('ibNaarBlogs');
+    if (naarBlogs) naarBlogs.addEventListener('click', () => { const t = document.querySelector('[data-tab="blogs"]'); if (t) t.click(); });
+    const opnieuw = el('ibOpnieuw');
+    if (opnieuw) opnieuw.addEventListener('click', () => { Object.assign(st, leegIdee()); controle = null; teken(); laad(); });
+    werkBij();
+  }
+
+  function teken(focus) {
+    el('ibRoot').innerHTML = st.klaar ? tekenKlaar() : tekenWizard();
+    koppel();
+    if (focus === false || st.klaar) return;
+    const veld = el('ibTitel') || el('ibFeiten') || el('ibZoekwoord');
+    if (veld) { veld.focus(); const l = veld.value.length; if (veld.setSelectionRange) veld.setSelectionRange(l, l); }
+  }
+
+  async function naarStap(nr) {
+    st.stap = nr;
+    controle = null;
+    teken();
+    if (nr === 5) {
+      try { controle = await post('/ideeblog/controle', invoer()); }
+      catch (err) { controle = { ok: false, blokkades: [{ melding: err.message }] }; }
+      if (st.stap === 5 && !st.klaar) teken(false);
+    }
   }
 
   async function verstuur() {
-    const knop = el('ibVerstuur');
-    knop.disabled = true;
-    knop.textContent = 'Bezig...';
+    if (bezig || !controle || !controle.ok) return;
+    bezig = true;
+    teken(false);
     try {
       const uitkomst = await post('/ideeblog', invoer());
-      if (!uitkomst.ok) { toonMeldingen(uitkomst); knop.textContent = 'Schrijf mijn blog'; return; }
-      const klaar = el('ibKlaar');
-      klaar.classList.remove('hidden');
-      klaar.textContent = 'Gelukt. Wij schrijven je blog op ' + datumNl(uitkomst.datum) + '. Je krijgt een mail zodra hij klaar staat voor je controle. Je ziet hem dan bij Blogs.';
-      ['ibTitel', 'ibFeiten', 'ibZoekwoord', 'ibDatum'].forEach((id) => { el(id).value = ''; });
-      el('ibMeldingen').innerHTML = '';
-      el('ibGekozen').textContent = '';
-      knop.textContent = 'Schrijf mijn blog';
-      await laad();
+      if (!uitkomst.ok) { controle = uitkomst; bezig = false; teken(false); return; }
+      st.klaar = true;
+      st.klaarDatum = uitkomst.datum || st.datum;
+      bezig = false;
+      teken();
     } catch (err) {
-      el('ibMeldingen').innerHTML = '<p class="ib-fout">' + esc(err.message) + '</p>';
-      knop.textContent = 'Schrijf mijn blog';
-      knop.disabled = false;
+      controle = { ok: false, blokkades: [{ melding: err.message }] };
+      bezig = false;
+      teken(false);
     }
   }
 
@@ -108,30 +239,19 @@
     try {
       const data = await api('/ideeblog/dagen');
       dagen = data.dagen || [];
-      const i = data.instellingen || {};
-      el('ibTegoed').textContent = 'Je kunt ' + (i.ideeenPerWeek || 1) + ' eigen blog per week laten schrijven.';
-      tekenAgenda();
+      instellingen = data.instellingen || {};
+      laadFout = '';
     } catch (err) {
-      el('ibAgenda').innerHTML = '<p class="ib-fout">' + esc(err.message) + '</p>';
+      laadFout = err.message;
     }
-  }
-
-  function koppel() {
-    if (el('ibControleer').dataset.gekoppeld) return;
-    el('ibControleer').dataset.gekoppeld = '1';
-    el('ibControleer').addEventListener('click', controleer);
-    el('ibVerstuur').addEventListener('click', verstuur);
-    el('ibFeiten').addEventListener('input', () => {
-      const n = telWoorden(el('ibFeiten').value);
-      el('ibWoorden').textContent = n < MIN_WOORDEN ? n + ' woorden. Geef minstens ' + MIN_WOORDEN + ' woorden aan feiten, anders kunnen wij er geen goede blog van maken.' : n + ' woorden. Goed.';
-      zetKnop(false);
-    });
-    ['ibTitel', 'ibZoekwoord'].forEach((id) => el(id).addEventListener('input', () => zetKnop(false)));
+    if (st.klaar) return;
+    if (st.stap === 4) teken(false);
+    else { const t = el('ibTegoed'); if (t) t.textContent = tegoedTekst(); }
   }
 
   window.loadIdeeblog = function (id) {
-    clientId = id;
-    koppel();
+    if (clientId !== id) { clientId = id; Object.assign(st, leegIdee()); controle = null; }
+    if (!el('ibRoot').children.length) teken(false);
     laad();
   };
 })();
