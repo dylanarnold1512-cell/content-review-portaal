@@ -407,7 +407,7 @@ router.post('/:clientId/ideas', requireLogin, async (req, res) => {
 
 // Ideeblog (bloggenerator voor de klant): regelcheck. Alleen lezen, er wordt hier niets aangemaakt.
 function ideeblogDeps() {
-  return { lijstBlogs: (id) => notionService.listAllPages(id), zoekRij: (id, naam) => workflowGegevensService.zoekRij(id, naam) };
+  return ideeblogService.echteDeps(notionService, workflowGegevensService);
 }
 
 router.get('/:clientId/ideeblog/dagen', requireLogin, async (req, res) => {
@@ -436,6 +436,25 @@ router.post('/:clientId/ideeblog/controle', requireLogin, async (req, res) => {
     };
     const uitkomst = await ideeblogService.controle(req.params.clientId, config.naam, idee, ideeblogDeps(), new Date());
     res.json(uitkomst);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/:clientId/ideeblog', requireLogin, async (req, res) => {
+  try {
+    const config = getClient(req.params.clientId);
+    const settings = await settingsService.getClientSettings(req.params.clientId, config);
+    if (!settings.ideaEnrichmentEnabled) return res.status(400).json({ error: 'De bloggenerator staat niet aan voor deze klant.' });
+    const b = req.body || {};
+    const idee = {
+      titel: String(b.titel || '').slice(0, 300),
+      hoofdkeyword: String(b.hoofdkeyword || '').slice(0, 200),
+      feiten: String(b.feiten || '').slice(0, 6000),
+      gewenstDatum: String(b.gewenstDatum || '').slice(0, 10)
+    };
+    const uitkomst = await ideeblogService.maak(req.params.clientId, config.naam, idee, ideeblogDeps(), new Date());
+    res.status(uitkomst.ok ? 200 : 400).json(uitkomst);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

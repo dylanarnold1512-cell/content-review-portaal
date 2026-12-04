@@ -147,8 +147,9 @@ function controleerIdee(invoer) {
   let voorstelDatum = null;
   if (gewenstMs === null) {
     blokkades.push({ code: 'datum_ontbreekt', melding: 'Kies een datum waarop de blog live mag.' });
-  } else if (gewenstMs < nuMs) {
-    blokkades.push({ code: 'datum_verleden', melding: 'Kies een datum vanaf vandaag.' });
+  } else if (gewenstMs < Math.max(nuMs, dagStart(inv.vroegsteDatum) || 0)) {
+    const vroegst = Math.max(nuMs, dagStart(inv.vroegsteDatum) || 0);
+    blokkades.push({ code: 'datum_verleden', melding: vroegst === nuMs ? 'Kies een datum vanaf vandaag.' : 'Kies een datum vanaf ' + datumNl(naarDatum(vroegst)) + '.' });
   } else {
     const reden = redenDagBezet(gewenstMs, bezet, inst);
     if (reden) {
@@ -208,7 +209,8 @@ function dagenOverzicht(invoer) {
   const dagen = [];
   for (let i = 0; i < aantal; i++) {
     const ms = nuMs + i * DAG;
-    const reden = redenDagBezet(ms, bezet, inst);
+    const vroegst = dagStart(inv.vroegsteDatum) || 0;
+    const reden = ms < vroegst ? { code: 'te_vroeg' } : redenDagBezet(ms, bezet, inst);
     dagen.push({ datum: naarDatum(ms), vrij: !reden, reden: reden ? reden.code : null });
   }
   return dagen;

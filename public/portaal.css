@@ -1226,3 +1226,19 @@ button.pa-item:focus-visible, .pa-filter:focus-visible, .pa-volgende:focus-visib
 .pb-aanbod-titel { margin: 0 0 2px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .pb-aanbod-tekst p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--p-tekst-zacht); }
 .pb-aanbod-knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Bloggenerator */
+.ib-label { display: block; margin: 16px 0 6px; font-weight: 600; }
+.ib-feiten { width: 100%; min-height: 160px; resize: vertical; font-family: inherit; }
+.ib-hulp, .ib-tegoed { color: #5b6470; font-size: 14px; margin: 4px 0 8px; }
+.ib-agenda { display: grid; grid-template-columns: repeat(7, 44px); gap: 6px; margin: 8px 0; max-width: 360px; }
+.ib-kop { text-align: center; font-size: 12px; color: #5b6470; }
+.ib-maand { grid-column: 1 / -1; font-weight: 600; text-transform: capitalize; margin-top: 10px; }
+.ib-dag { height: 40px; border-radius: 8px; border: 1px solid #d5dae1; background: #fff; cursor: pointer; }
+.ib-dag.ib-vrij { background: #e8f6ec; border-color: #9fd3ae; }
+.ib-dag.ib-bezet { background: #f1f2f4; color: #9aa1ab; cursor: not-allowed; }
+.ib-dag.ib-gekozen { background: #1f7a3d; color: #fff; border-color: #1f7a3d; }
+.ib-fout { color: #b3261e; margin: 6px 0; }
+.ib-let-op { color: #8a5a00; margin: 6px 0; }
+.ib-goed, .ib-klaar { color: #1f7a3d; margin: 6px 0; }
+.ib-acties { display: flex; gap: 10px; margin-top: 14px; }
