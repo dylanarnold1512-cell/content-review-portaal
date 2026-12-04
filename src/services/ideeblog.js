@@ -89,7 +89,17 @@ async function maak(clientId, naam, idee, deps, nu) {
   } catch (err) {
     console.error('Melding ideeblog mislukt:', err.message);
   }
-  return { ok: true, id: pagina.id, datum: idee.gewenstDatum, waarschuwingen: uitkomst.waarschuwingen, feitenOpgeslagen };
+  // Staat de blog voor vandaag gepland, dan starten we de generatie meteen in plaats van te wachten op de uurrun.
+  let direct = false;
+  if (deps.startGeneratie && idee.gewenstDatum === new Date(nu).toISOString().slice(0, 10)) {
+    try {
+      await deps.startGeneratie();
+      direct = true;
+    } catch (err) {
+      console.error('Directe start van de generatie mislukt, de uurrun pakt hem op:', err.message);
+    }
+  }
+  return { ok: true, id: pagina.id, datum: idee.gewenstDatum, waarschuwingen: uitkomst.waarschuwingen, feitenOpgeslagen, direct };
 }
 
 function meldingTekst(naam, titel, hoofdkeyword, idee, uitkomst, feitenOpgeslagen) {
@@ -126,6 +136,12 @@ function echteDeps(notionService, workflowGegevensService, fetchFn = fetch) {
         signal: AbortSignal.timeout(15000)
       });
       if (!res.ok) throw new Error('n8n tabel gaf ' + res.status);
+    },
+    startGeneratie: async () => {
+      const pad = process.env.IDEEBLOG_START_PAD;
+      if (!pad) throw new Error('IDEEBLOG_START_PAD is niet gezet');
+      const res = await fetchFn(`${N8N_BASE_URL}/webhook/${pad}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error('n8n webhook gaf ' + res.status);
     },
     stuurMelding: async (chatId, message) => {
       await fetchFn(`${N8N_BASE_URL}/webhook/stuur-telegram`, {

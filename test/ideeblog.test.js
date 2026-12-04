@@ -75,3 +75,36 @@ test('controle: vandaag kiezen kan niet zonder IDEEBLOG_DIRECT', async () => {
   assert.strictEqual(uit.ok, false);
   assert.ok(uit.blokkades.some((b) => b.code === 'datum_verleden'));
 });
+
+test('maak: bij vandaag start de generatie pas na pagina en feiten, en een fout daarin breekt niets', async () => {
+  const oud = process.env.IDEEBLOG_DIRECT;
+  process.env.IDEEBLOG_DIRECT = 'ja';
+  try {
+    const volgorde = [];
+    const { d } = maakDeps({
+      maakPagina: async () => { volgorde.push('pagina'); return { id: 'p1' }; },
+      bewaarFeiten: async () => { volgorde.push('feiten'); },
+      startGeneratie: async () => { volgorde.push('start'); }
+    });
+    const idee = { titel: 'Kerstbomen kopen bij Hostel Roots', feiten: MAAK_FEITEN, gewenstDatum: '2026-12-04' };
+    const uit = await ideeblog.maak('roots', 'Hostel Roots', idee, d, MAAK_NU);
+    assert.strictEqual(uit.ok, true);
+    assert.strictEqual(uit.direct, true);
+    assert.deepStrictEqual(volgorde, ['pagina', 'feiten', 'start']);
+    const stuk = maakDeps({ startGeneratie: async () => { throw new Error('n8n bereikbaar niet'); } }).d;
+    const uit2 = await ideeblog.maak('roots', 'Hostel Roots', idee, stuk, MAAK_NU);
+    assert.strictEqual(uit2.ok, true);
+    assert.strictEqual(uit2.direct, false);
+  } finally {
+    if (oud === undefined) delete process.env.IDEEBLOG_DIRECT; else process.env.IDEEBLOG_DIRECT = oud;
+  }
+});
+
+test('maak: een andere dag dan vandaag start de generatie niet', async () => {
+  let gestart = false;
+  const { d } = maakDeps({ startGeneratie: async () => { gestart = true; } });
+  const uit = await ideeblog.maak('roots', 'Hostel Roots', { titel: 'Kerstbomen kopen bij Hostel Roots', feiten: MAAK_FEITEN, gewenstDatum: '2026-12-09' }, d, MAAK_NU);
+  assert.strictEqual(uit.ok, true);
+  assert.strictEqual(gestart, false);
+  assert.strictEqual(uit.direct, false);
+});
