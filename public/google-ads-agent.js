@@ -31,14 +31,19 @@
     };
   }
 
-  const model = { filterPunten, telTegels, klanten };
+  // Observaties en vragen van de agent voor de gekozen klant. Zonder gekozen klant: allemaal.
+  function notitiesVoor(notities, klant) {
+    return (notities || []).filter((n) => (!klant || n.klant === klant) && String(n.tekst || '').trim());
+  }
+
+  const model = { filterPunten, telTegels, klanten, notitiesVoor };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const e = (t) => escapeHtmlAdmin(String(t === undefined || t === null ? '' : t));
   const STATUS_LABEL = { open: 'Open', gedaan: 'Gedaan', afgewezen: 'Afgewezen', verlopen: 'Verlopen' };
   const RAIL = { Hoog: 'gaa-rail-hoog', Middel: 'gaa-rail-middel', Laag: 'gaa-rail-laag' };
-  const staat = { punten: null, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
+  const staat = { punten: null, notities: [], notitiesOpen: false, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
 
   function opties(lijst, gekozen, leeg) {
     return `<option value="">${e(leeg)}</option>` + lijst.map((w) => `<option value="${e(w)}" ${w === gekozen ? 'selected' : ''}>${e(w)}</option>`).join('');
@@ -105,6 +110,16 @@
     </article>`;
   }
 
+  function notitiesHtml() {
+    const lijst = notitiesVoor(staat.notities, staat.filter.klant);
+    if (!lijst.length) return '';
+    const blok = (n) => `<div class="gaa-notitie"><div class="gaa-detail-kop">${n.soort === 'vragen' ? 'Vragen van de agent' : 'Observaties van de agent'}${staat.filter.klant ? '' : ` (${e(n.klant)})`}</div><p class="gaa-cijfers">${e(n.tekst)}</p><div class="gaa-detail-voet"><span>Bijgewerkt ${e(datum(n.bijgewerkt))}</span></div></div>`;
+    return `<div class="gaa-notities">
+      <button type="button" class="gaa-knop" data-notities="1" aria-expanded="${staat.notitiesOpen ? 'true' : 'false'}">${staat.notitiesOpen ? 'Verberg' : 'Toon'} observaties en vragen van de agent</button>
+      ${staat.notitiesOpen ? lijst.map(blok).join('') : ''}
+    </div>`;
+  }
+
   function teken() {
     const root = document.getElementById('viewGoogleadsagent');
     const gefilterd = filterPunten(staat.punten, staat.filter);
@@ -112,6 +127,7 @@
       <div class="p-ov-kop"><div><h1>Google Ads agent</h1><p>Actiepunten uit de cijfers van het account. Klik op de i voor de onderbouwing. Een afgewezen punt komt niet terug zonder nieuw bewijs.</p></div></div>
       ${staat.melding ? `<div class="admin-error">${e(staat.melding)}</div>` : ''}
       ${tegelsHtml()}
+      ${notitiesHtml()}
       ${filterHtml()}
       <p class="gaa-aantal">${gefilterd.length} ${gefilterd.length === 1 ? 'punt' : 'punten'} getoond</p>
       ${gefilterd.length ? gefilterd.map(puntHtml).join('') : '<p class="gaa-leeg">Geen punten met deze filters.</p>'}
@@ -144,6 +160,7 @@
       }
       teken();
     }));
+    root.querySelectorAll('[data-notities]').forEach((b) => b.addEventListener('click', () => { staat.notitiesOpen = !staat.notitiesOpen; teken(); }));
     root.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { staat.filter[s.dataset.filter] = s.value; teken(); }));
     const zoek = root.querySelector('#gaaZoek');
     if (zoek) zoek.addEventListener('input', () => {
@@ -173,6 +190,7 @@
     try {
       const data = await adminApi('/google-ads-agent');
       staat.punten = data.punten;
+      staat.notities = data.notities || [];
       staat.melding = '';
       // Eerste keer: kies de enige klant als er maar een is, zodat de tegels meteen kloppen.
       const k = klanten(staat.punten);

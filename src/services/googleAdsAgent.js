@@ -82,6 +82,23 @@ async function lijst() {
   return sorteer(rijen.map(normaliseer));
 }
 
+// Observaties en vragen van de agent staan als klantkennis (soort "agent observaties" en "agent vragen").
+// Per klant een rij van elk, die elke run wordt overschreven.
+async function notities() {
+  const rijen = [];
+  let cursor;
+  do {
+    const q = new URLSearchParams({ limit: '250' });
+    if (cursor) q.set('cursor', cursor);
+    const res = await n8n(KENNIS_TABLE_ID, `/rows?${q.toString()}`);
+    rijen.push(...(res.data || []));
+    cursor = res.nextCursor || undefined;
+  } while (cursor);
+  return rijen
+    .filter((r) => r.soort === 'agent observaties' || r.soort === 'agent vragen')
+    .map((r) => ({ klant: r.klant || '', soort: r.soort === 'agent vragen' ? 'vragen' : 'observaties', tekst: r.tekst || '', bijgewerkt: r.bijgewerkt || '' }));
+}
+
 // Zet de status van een punt. Afwijzen kan niet zonder reden.
 async function zetStatus(sleutel, { status, afwijsreden, door }) {
   if (!sleutel) throw new Error('Sleutel ontbreekt.');
@@ -131,4 +148,4 @@ async function zetStatus(sleutel, { status, afwijsreden, door }) {
   }
 }
 
-module.exports = { lijst, zetStatus, STATUSSEN, PRIORITEITEN, normaliseer, sorteer };
+module.exports = { lijst, notities, zetStatus, STATUSSEN, PRIORITEITEN, normaliseer, sorteer };

@@ -31,3 +31,13 @@ test('afwijzen zonder reden wordt geweigerd', async () => {
   await assert.rejects(() => service.zetStatus('a', { status: 'afgewezen', afwijsreden: '' }), /reden/);
   await assert.rejects(() => service.zetStatus('a', { status: 'onzin' }), /status/);
 });
+
+test('notities per klant, lege teksten vallen weg', () => {
+  const n = [
+    { klant: 'J. van Doorn', soort: 'observaties', tekst: '1. iets', bijgewerkt: '2026-12-04' },
+    { klant: 'J. van Doorn', soort: 'vragen', tekst: '  ', bijgewerkt: '2026-12-04' },
+    { klant: 'Andere', soort: 'vragen', tekst: '1. vraag', bijgewerkt: '2026-12-04' }
+  ];
+  assert.strictEqual(model.notitiesVoor(n, 'J. van Doorn').length, 1);
+  assert.strictEqual(model.notitiesVoor(n, '').length, 2);
+});
