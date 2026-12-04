@@ -82,8 +82,9 @@ async function lijst() {
   return sorteer(rijen.map(normaliseer));
 }
 
-// Observaties en vragen van de agent staan als klantkennis (soort "agent observaties" en "agent vragen").
-// Per klant een rij van elk, die elke run wordt overschreven.
+// Observaties en vragen van de agent staan als klantkennis: soort "agent observaties" (tekst) en
+// "agent vragen" (JSON lijst met id, vraag en opties). Een antwoord van Dylan is een eigen rij met
+// soort "antwoord" en onderwerp "antwoord: <id>", zodat de agent het bij de volgende run leest.
 async function notities() {
   const rijen = [];
   let cursor;
@@ -94,9 +95,32 @@ async function notities() {
     rijen.push(...(res.data || []));
     cursor = res.nextCursor || undefined;
   } while (cursor);
-  return rijen
-    .filter((r) => r.soort === 'agent observaties' || r.soort === 'agent vragen')
-    .map((r) => ({ klant: r.klant || '', soort: r.soort === 'agent vragen' ? 'vragen' : 'observaties', tekst: r.tekst || '', bijgewerkt: r.bijgewerkt || '' }));
+  const uit = { observaties: [], vragen: [], antwoorden: [] };
+  for (const r of rijen) {
+    if (r.soort === 'agent observaties') uit.observaties.push({ klant: r.klant || '', tekst: r.tekst || '', bijgewerkt: r.bijgewerkt || '' });
+    if (r.soort === 'agent vragen') {
+      let lijst = [];
+      try { lijst = JSON.parse(r.tekst || '[]'); } catch (_) { lijst = []; }
+      if (Array.isArray(lijst)) for (const v of lijst) if (v && v.id && v.vraag) uit.vragen.push({ klant: r.klant || '', id: String(v.id), vraag: String(v.vraag), opties: Array.isArray(v.opties) ? v.opties.map(String) : [] });
+    }
+    if (r.soort === 'antwoord' && String(r.onderwerp || '').startsWith('antwoord: ')) uit.antwoorden.push({ klant: r.klant || '', id: String(r.onderwerp).slice('antwoord: '.length) });
+  }
+  return uit;
+}
+
+// Een antwoord van Dylan wordt klantkennis. Het vervangt een eerder antwoord op dezelfde vraag.
+async function beantwoord({ klant, id, vraag, antwoord }) {
+  const tekst = String(antwoord || '').trim();
+  if (!klant || !id) throw new Error('Klant of vraag ontbreekt.');
+  if (tekst.length < 2) throw new Error('Geef een antwoord.');
+  const nu = new Date().toISOString();
+  await n8n(KENNIS_TABLE_ID, '/rows/upsert', {
+    method: 'POST',
+    body: JSON.stringify({
+      filter: filterEq(['klant', klant], ['onderwerp', `antwoord: ${id}`]),
+      data: { klant, kanaal: 'google_ads', soort: 'antwoord', onderwerp: `antwoord: ${id}`, tekst: `Vraag van de agent: ${String(vraag || '').slice(0, 400)} Antwoord van Dylan: ${tekst.slice(0, 1000)}`, bron: `Dylan via portaal, ${nu.slice(0, 10)}`, bijgewerkt: nu.slice(0, 10) }
+    })
+  });
 }
 
 // Zet de status van een punt. Afwijzen kan niet zonder reden.
@@ -148,4 +172,4 @@ async function zetStatus(sleutel, { status, afwijsreden, door }) {
   }
 }
 
-module.exports = { lijst, notities, zetStatus, STATUSSEN, PRIORITEITEN, normaliseer, sorteer };
+module.exports = { lijst, notities, beantwoord, zetStatus, STATUSSEN, PRIORITEITEN, normaliseer, sorteer };

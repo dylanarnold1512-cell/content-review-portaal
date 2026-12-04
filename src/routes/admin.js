@@ -620,11 +620,20 @@ router.get('/google-ads-agent', requireAdmin, async (req, res) => {
   try {
     const punten = await googleAdsAgent.lijst();
     // De notities zijn een extra: ontbreken ze, dan blijven de punten gewoon zichtbaar.
-    let notities = [];
+    let notities = { observaties: [], vragen: [], antwoorden: [] };
     try { notities = await googleAdsAgent.notities(); } catch (_) { /* negeren */ }
     res.json({ punten, notities, statussen: googleAdsAgent.STATUSSEN });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/google-ads-agent/antwoord', requireAdmin, async (req, res) => {
+  try {
+    await googleAdsAgent.beantwoord(req.body || {});
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
   }
 });
 

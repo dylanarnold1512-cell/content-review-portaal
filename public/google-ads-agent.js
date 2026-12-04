@@ -31,19 +31,26 @@
     };
   }
 
-  // Observaties en vragen van de agent voor de gekozen klant. Zonder gekozen klant: allemaal.
-  function notitiesVoor(notities, klant) {
-    return (notities || []).filter((n) => (!klant || n.klant === klant) && String(n.tekst || '').trim());
+  // Observaties van de agent voor de gekozen klant. Zonder gekozen klant: allemaal.
+  function observatiesVoor(notities, klant) {
+    return ((notities && notities.observaties) || []).filter((n) => (!klant || n.klant === klant) && String(n.tekst || '').trim());
   }
 
-  const model = { filterPunten, telTegels, klanten, notitiesVoor };
+  // Vragen die nog geen antwoord hebben, voor de gekozen klant.
+  function openVragen(notities, klant) {
+    const n = notities || {};
+    const beantwoord = new Set((n.antwoorden || []).map((a) => `${a.klant}|${a.id}`));
+    return (n.vragen || []).filter((v) => (!klant || v.klant === klant) && !beantwoord.has(`${v.klant}|${v.id}`));
+  }
+
+  const model = { filterPunten, telTegels, klanten, observatiesVoor, openVragen };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const e = (t) => escapeHtmlAdmin(String(t === undefined || t === null ? '' : t));
   const STATUS_LABEL = { open: 'Open', gedaan: 'Gedaan', afgewezen: 'Afgewezen', verlopen: 'Verlopen' };
   const RAIL = { Hoog: 'gaa-rail-hoog', Middel: 'gaa-rail-middel', Laag: 'gaa-rail-laag' };
-  const staat = { punten: null, notities: [], notitiesOpen: false, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
+  const staat = { punten: null, notities: { observaties: [], vragen: [], antwoorden: [] }, notitiesOpen: false, keuze: {}, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
 
   function opties(lijst, gekozen, leeg) {
     return `<option value="">${e(leeg)}</option>` + lijst.map((w) => `<option value="${e(w)}" ${w === gekozen ? 'selected' : ''}>${e(w)}</option>`).join('');
@@ -110,12 +117,24 @@
     </article>`;
   }
 
-  function notitiesHtml() {
-    const lijst = notitiesVoor(staat.notities, staat.filter.klant);
+  function vragenHtml() {
+    const lijst = openVragen(staat.notities, staat.filter.klant);
     if (!lijst.length) return '';
-    const blok = (n) => `<div class="gaa-notitie"><div class="gaa-detail-kop">${n.soort === 'vragen' ? 'Vragen van de agent' : 'Observaties van de agent'}${staat.filter.klant ? '' : ` (${e(n.klant)})`}</div><p class="gaa-cijfers">${e(n.tekst)}</p><div class="gaa-detail-voet"><span>Bijgewerkt ${e(datum(n.bijgewerkt))}</span></div></div>`;
+    const kaart = (v, i) => `<div class="gaa-vraag" data-vraag="${i}">
+      <div class="gaa-vraag-tekst">${e(v.vraag)}${staat.filter.klant ? '' : ` <span class="gaa-tag gaa-tag-klant">${e(v.klant)}</span>`}</div>
+      ${v.opties.length ? `<div class="gaa-opties">${v.opties.map((o, j) => `<label class="gaa-optie"><input type="radio" name="gaaV${i}" value="${e(o)}" ${staat.keuze[`${v.klant}|${v.id}`] === o ? 'checked' : ''}> ${e(o)}</label>`).join('')}</div>` : ''}
+      <textarea class="gaa-antwoord" rows="2" placeholder="${v.opties.length ? 'Of schrijf je eigen antwoord' : 'Schrijf je antwoord'}"></textarea>
+      <button type="button" class="gaa-knop gaa-knop-goed" data-beantwoord="${i}">Antwoord opslaan</button>
+    </div>`;
+    return `<div class="gaa-vragen"><h2>Vragen van de agent (${lijst.length})</h2><p class="gaa-uitleg">Jouw antwoord wordt klantkennis. De agent gebruikt het bij de volgende run en vraagt het niet opnieuw.</p>${lijst.map(kaart).join('')}</div>`;
+  }
+
+  function notitiesHtml() {
+    const lijst = observatiesVoor(staat.notities, staat.filter.klant);
+    if (!lijst.length) return '';
+    const blok = (n) => `<div class="gaa-notitie"><div class="gaa-detail-kop">Observaties van de agent${staat.filter.klant ? '' : ` (${e(n.klant)})`}</div><p class="gaa-cijfers">${e(n.tekst)}</p><div class="gaa-detail-voet"><span>Bijgewerkt ${e(datum(n.bijgewerkt))}</span></div></div>`;
     return `<div class="gaa-notities">
-      <button type="button" class="gaa-knop" data-notities="1" aria-expanded="${staat.notitiesOpen ? 'true' : 'false'}">${staat.notitiesOpen ? 'Verberg' : 'Toon'} observaties en vragen van de agent</button>
+      <button type="button" class="gaa-knop" data-notities="1" aria-expanded="${staat.notitiesOpen ? 'true' : 'false'}">${staat.notitiesOpen ? 'Verberg' : 'Toon'} observaties van de agent</button>
       ${staat.notitiesOpen ? lijst.map(blok).join('') : ''}
     </div>`;
   }
@@ -127,6 +146,7 @@
       <div class="p-ov-kop"><div><h1>Google Ads agent</h1><p>Actiepunten uit de cijfers van het account. Klik op de i voor de onderbouwing. Een afgewezen punt komt niet terug zonder nieuw bewijs.</p></div></div>
       ${staat.melding ? `<div class="admin-error">${e(staat.melding)}</div>` : ''}
       ${tegelsHtml()}
+      ${vragenHtml()}
       ${notitiesHtml()}
       ${filterHtml()}
       <p class="gaa-aantal">${gefilterd.length} ${gefilterd.length === 1 ? 'punt' : 'punten'} getoond</p>
@@ -160,6 +180,23 @@
       }
       teken();
     }));
+    root.querySelectorAll('[data-beantwoord]').forEach((b) => b.addEventListener('click', async () => {
+      const lijst = openVragen(staat.notities, staat.filter.klant);
+      const v = lijst[Number(b.dataset.beantwoord)];
+      const kaart = b.closest('.gaa-vraag');
+      const gekozen = kaart.querySelector('input[type="radio"]:checked');
+      const eigen = kaart.querySelector('textarea').value.trim();
+      const antwoord = eigen || (gekozen ? gekozen.value : '');
+      if (antwoord.length < 2) { staat.melding = 'Kies een optie of schrijf een antwoord.'; teken(); return; }
+      try {
+        await adminApi('/google-ads-agent/antwoord', { method: 'POST', body: JSON.stringify({ klant: v.klant, id: v.id, vraag: v.vraag, antwoord }) });
+        staat.notities.antwoorden.push({ klant: v.klant, id: v.id });
+        staat.melding = '';
+      } catch (err) {
+        staat.melding = err.message;
+      }
+      teken();
+    }));
     root.querySelectorAll('[data-notities]').forEach((b) => b.addEventListener('click', () => { staat.notitiesOpen = !staat.notitiesOpen; teken(); }));
     root.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { staat.filter[s.dataset.filter] = s.value; teken(); }));
     const zoek = root.querySelector('#gaaZoek');
@@ -190,7 +227,7 @@
     try {
       const data = await adminApi('/google-ads-agent');
       staat.punten = data.punten;
-      staat.notities = data.notities || [];
+      staat.notities = data.notities || { observaties: [], vragen: [], antwoorden: [] };
       staat.melding = '';
       // Eerste keer: kies de enige klant als er maar een is, zodat de tegels meteen kloppen.
       const k = klanten(staat.punten);

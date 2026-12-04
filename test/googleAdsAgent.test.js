@@ -32,12 +32,18 @@ test('afwijzen zonder reden wordt geweigerd', async () => {
   await assert.rejects(() => service.zetStatus('a', { status: 'onzin' }), /status/);
 });
 
-test('notities per klant, lege teksten vallen weg', () => {
-  const n = [
-    { klant: 'J. van Doorn', soort: 'observaties', tekst: '1. iets', bijgewerkt: '2026-12-04' },
-    { klant: 'J. van Doorn', soort: 'vragen', tekst: '  ', bijgewerkt: '2026-12-04' },
-    { klant: 'Andere', soort: 'vragen', tekst: '1. vraag', bijgewerkt: '2026-12-04' }
-  ];
-  assert.strictEqual(model.notitiesVoor(n, 'J. van Doorn').length, 1);
-  assert.strictEqual(model.notitiesVoor(n, '').length, 2);
+test('open vragen sluiten beantwoorde vragen uit', () => {
+  const n = {
+    observaties: [{ klant: 'J. van Doorn', tekst: '1. iets' }, { klant: 'J. van Doorn', tekst: '  ' }],
+    vragen: [{ klant: 'J. van Doorn', id: 'a', vraag: 'x', opties: [] }, { klant: 'J. van Doorn', id: 'b', vraag: 'y', opties: ['ja'] }, { klant: 'Andere', id: 'a', vraag: 'z', opties: [] }],
+    antwoorden: [{ klant: 'J. van Doorn', id: 'a' }]
+  };
+  assert.strictEqual(model.observatiesVoor(n, 'J. van Doorn').length, 1);
+  assert.deepStrictEqual(model.openVragen(n, 'J. van Doorn').map((v) => v.id), ['b']);
+  assert.strictEqual(model.openVragen(n, '').length, 2);
+});
+
+test('antwoord zonder tekst wordt geweigerd', async () => {
+  process.env.N8N_API_KEY = 'test';
+  await assert.rejects(() => service.beantwoord({ klant: 'K', id: 'a', antwoord: ' ' }), /antwoord/i);
 });
