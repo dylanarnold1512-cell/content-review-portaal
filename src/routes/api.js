@@ -10,6 +10,7 @@ const prestatiesService = require('../services/prestaties');
 const rapportenService = require('../services/rapporten');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const beeldbankService = require('../services/beeldbank');
+const ideeblogService = require('../services/ideeblog');
 const publicerenService = require('../services/publiceren');
 const publicatieMoment = require('../services/publicatieMoment');
 const documentTekst = require('../services/documentTekst');
@@ -399,6 +400,42 @@ router.post('/:clientId/ideas', requireLogin, async (req, res) => {
       toelichting
     });
     res.json({ ok: true, id: result.id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Ideeblog (bloggenerator voor de klant): regelcheck. Alleen lezen, er wordt hier niets aangemaakt.
+function ideeblogDeps() {
+  return { lijstBlogs: (id) => notionService.listAllPages(id), zoekRij: (id, naam) => workflowGegevensService.zoekRij(id, naam) };
+}
+
+router.get('/:clientId/ideeblog/dagen', requireLogin, async (req, res) => {
+  try {
+    const config = getClient(req.params.clientId);
+    const settings = await settingsService.getClientSettings(req.params.clientId, config);
+    if (!settings.ideaEnrichmentEnabled) return res.json({ beschikbaar: false });
+    const antwoord = await ideeblogService.dagen(req.params.clientId, config.naam, ideeblogDeps(), new Date());
+    res.json({ beschikbaar: true, ...antwoord });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/:clientId/ideeblog/controle', requireLogin, async (req, res) => {
+  try {
+    const config = getClient(req.params.clientId);
+    const settings = await settingsService.getClientSettings(req.params.clientId, config);
+    if (!settings.ideaEnrichmentEnabled) return res.status(400).json({ error: 'De bloggenerator staat niet aan voor deze klant.' });
+    const b = req.body || {};
+    const idee = {
+      titel: String(b.titel || '').slice(0, 300),
+      hoofdkeyword: String(b.hoofdkeyword || '').slice(0, 200),
+      feiten: String(b.feiten || '').slice(0, 6000),
+      gewenstDatum: String(b.gewenstDatum || '').slice(0, 10)
+    };
+    const uitkomst = await ideeblogService.controle(req.params.clientId, config.naam, idee, ideeblogDeps(), new Date());
+    res.json(uitkomst);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
