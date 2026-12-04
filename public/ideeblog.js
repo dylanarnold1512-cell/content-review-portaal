@@ -4,6 +4,7 @@
   let clientId = '';
   let dagen = [];
   let instellingen = {};
+  let tegoed = null; // { perWeek, gebruikt, over, magNu, reden, openTitel, volgendeWeek } van de server
   let laadFout = '';
   let controle = null; // uitkomst van de servercontrole bij stap 5, null = bezig of nog niet gedaan
   let bezig = false;
@@ -54,7 +55,29 @@
     if (st.stap === 4) return Boolean(st.datum);
     return true;
   }
-  function tegoedTekst() { return 'Je kunt ' + (instellingen.ideeenPerWeek || 1) + ' eigen blog per week laten schrijven.'; }
+  function tegoedTekst() {
+    const per = (tegoed && tegoed.perWeek) || instellingen.ideeenPerWeek || 1;
+    const basis = 'Je kunt ' + per + ' eigen blog' + (per === 1 ? '' : 's') + ' per week laten schrijven.';
+    if (!tegoed) return basis;
+    if (tegoed.reden === 'nog_open') return 'Je hebt nog een blog die op jouw beoordeling wacht. Daarna kun je weer een nieuwe aanvragen.';
+    if (tegoed.over === 0) return 'Deze week is je tegoed op. Vanaf ' + datumLang(tegoed.volgendeWeek) + ' kan weer een nieuwe.';
+    return basis + ' Deze week kun je er nog ' + tegoed.over + ' laten schrijven.';
+  }
+  function tegoedChip() {
+    if (!tegoed) return '';
+    const tekst = tegoed.reden === 'nog_open' ? 'Eerst je open blog beoordelen' : tegoed.over === 0 ? 'Tegoed deze week is op' : 'Nog ' + tegoed.over + (tegoed.over === 1 ? ' blog' : ' blogs') + ' deze week';
+    return '<span class="p-ov-chip"><i class="p-ov-punt"' + (tegoed.magNu ? '' : ' style="background:var(--p-let-op, #c98a00)"') + '></i>' + esc(tekst) + '</span>';
+  }
+  // Staat het tegoed op nul, dan zegt dit het meteen en niet pas na het invullen van het hele formulier.
+  function tekenGeblokkeerd() {
+    if (!tegoed || tegoed.magNu) return '';
+    const titel = tegoed.reden === 'nog_open' ? 'Eerst je open blog beoordelen' : 'Je tegoed voor deze week is op';
+    const tekst = tegoed.reden === 'nog_open'
+      ? 'Er wacht nog een eigen blog op jouw beoordeling' + (tegoed.openTitel ? ': "' + tegoed.openTitel + '"' : '') + '. Keur die eerst goed of geef feedback bij Blogs. Daarna kun je een nieuwe aanvragen.'
+      : 'Je kunt ' + tegoed.perWeek + ' eigen blog' + (tegoed.perWeek === 1 ? '' : 's') + ' per week laten schrijven. Vanaf ' + datumLang(tegoed.volgendeWeek) + ' kun je weer een nieuwe aanvragen.';
+    return '<section class="ib-klaar-kaart"><div><h2>' + esc(titel) + '</h2><p>' + esc(tekst) + '</p></div>' +
+      '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" id="ibNaarBlogs">Naar Blogs</button></div></section>';
+  }
 
   function tekenStappen() {
     const items = NAMEN.map((naam, i) => {
@@ -208,9 +231,9 @@
   }
 
   function teken(focus) {
-    el('ibRoot').innerHTML = st.klaar ? tekenKlaar() : tekenWizard();
+    el('ibRoot').innerHTML = st.klaar ? tekenKlaar() : (tekenGeblokkeerd() || tekenWizard());
     koppel();
-    if (focus === false || st.klaar) return;
+    if (focus === false || st.klaar || (tegoed && !tegoed.magNu)) return;
     const veld = el('ibTitel') || el('ibFeiten') || el('ibZoekwoord');
     if (veld) { veld.focus(); const l = veld.value.length; if (veld.setSelectionRange) veld.setSelectionRange(l, l); }
   }
@@ -249,13 +272,29 @@
       const data = await api('/ideeblog/dagen');
       dagen = data.dagen || [];
       instellingen = data.instellingen || {};
+      tegoed = data.tegoed || null;
       laadFout = '';
     } catch (err) {
       laadFout = err.message;
     }
+    const chip = el('ibTegoedChip');
+    if (chip) chip.innerHTML = tegoedChip();
     if (st.klaar) return;
-    if (st.stap === 4) teken(false);
+    if (tegoed && !tegoed.magNu) teken(false);
+    else if (st.stap === 4) teken(false);
     else { const t = el('ibTegoed'); if (t) t.textContent = tegoedTekst(); }
+  }
+
+  // Dezelfde opzet als AI zichtbaarheid: gradient achtergrond, een gewone kop en de inhoud als hoofdstuk.
+  function bouwPagina() {
+    const wortel = el('ideeblogInhoud');
+    const V = window.PortaalVerhaal;
+    if (!wortel || !V || el('ibRoot')) return;
+    const tab = el('ideeblogTab');
+    if (tab) tab.classList.add('v-tab');
+    const kop = V.kop({ titel: 'Bloggenerator', tekst: 'Schrijf zelf een extra blog, naast de blogs die wij al plannen. Jouw feiten staan centraal en wij verzinnen niets bij.', acties: '<span id="ibTegoedChip"></span>' });
+    wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div id="ibRoot" class="ib-root"></div>' }) });
+    if (V.activeer) V.activeer(wortel.querySelector('[data-v-wereld]'));
   }
 
   // Het label Nieuw bij het tabblad verdwijnt zodra de klant het tabblad heeft geopend. Per browser en per klant, alleen een gemak.
@@ -273,7 +312,8 @@
     if (clientId !== id) { clientId = id; Object.assign(st, leegIdee()); controle = null; }
     try { window.localStorage.setItem(gezienSleutel(id), '1'); } catch (e) { /* geen opslag, geen probleem */ }
     nieuwLabelBijwerken(id);
-    if (!el('ibRoot').children.length) teken(false);
+    bouwPagina();
+    if (el('ibRoot') && !el('ibRoot').children.length) teken(false);
     laad();
   };
 })();

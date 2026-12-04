@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { controleerIdee, dagenOverzicht } = require('../src/services/ideeRegels');
+const { controleerIdee, tegoed, dagenOverzicht } = require('../src/services/ideeRegels');
 
 const FEITEN = 'De kerstbomenverkoop start morgen en loopt tot en met zondag 13 december. Op zaterdag 12 december is er een kerstborrel tussen de bomen met een vuurtje, een hapje en een drankje.';
 const NU = '2026-12-04T10:00:00Z'; // vrijdag
@@ -123,4 +123,19 @@ test('dagenOverzicht markeert bezette dagen voor de agenda', () => {
   assert.strictEqual(per['2026-12-08'].reden, 'zelfde_dag');
   assert.strictEqual(per['2026-12-10'].reden, 'te_dichtbij');
   assert.strictEqual(per['2026-12-12'].vrij, true);
+});
+
+test('tegoed: vrij, op of eerst een open blog beoordelen', () => {
+  const vrij = tegoed({ nu: NU, items: [], instellingen: { ideeenPerWeek: 1 } });
+  assert.strictEqual(vrij.magNu, true);
+  assert.strictEqual(vrij.over, 1);
+  const gebruikt = tegoed({ nu: NU, items: [{ id: 'a', titel: 'Een', status: 'Gepubliceerd', vanKlant: true, gemaaktOp: '2026-12-02T09:00:00Z' }], instellingen: { ideeenPerWeek: 1 } });
+  assert.strictEqual(gebruikt.magNu, false);
+  assert.strictEqual(gebruikt.reden, 'tegoed_op');
+  assert.strictEqual(gebruikt.volgendeWeek, '2026-12-07');
+  const open = tegoed({ nu: NU, items: [{ id: 'b', titel: 'Open blog', status: 'Ter review', vanKlant: true, gemaaktOp: '2026-11-20T09:00:00Z' }], instellingen: { ideeenPerWeek: 1 } });
+  assert.strictEqual(open.reden, 'nog_open');
+  assert.strictEqual(open.openTitel, 'Open blog');
+  const fout = tegoed({ nu: NU, items: [{ id: 'c', titel: 'Fout', status: 'Fout', vanKlant: true, gemaaktOp: '2026-12-02T09:00:00Z' }], instellingen: { ideeenPerWeek: 1 } });
+  assert.strictEqual(fout.magNu, true);
 });
