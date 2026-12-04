@@ -199,6 +199,34 @@ function controleerIdee(invoer) {
   return { ok: blokkades.length === 0, blokkades, waarschuwingen, voorstelDatum };
 }
 
+// Voor de klant, bovenaan het tabblad: hoeveel eigen blogs kan er nog gemaakt worden en zo niet, waarom niet.
+// Gebruikt dezelfde tellingen als controleerIdee, zodat de melding en de echte controle nooit uit elkaar lopen.
+function tegoed(invoer) {
+  const inv = invoer || {};
+  const inst = leesInstellingen(inv.instellingen);
+  const nuMs = dagStart(naarDatum(new Date(inv.nu || Date.now()).getTime()));
+  const dezeWeek = weekStart(nuMs);
+  const ideeblogs = (inv.items || []).filter((it) => it.vanKlant && it.status !== 'Fout');
+  const gebruikt = ideeblogs.filter((it) => {
+    const ms = dagStart(it.gemaaktOp);
+    return ms !== null && weekStart(ms) === dezeWeek;
+  }).length;
+  const open = ideeblogs.filter((it) => OPEN_STATUSSEN.has(it.status));
+  const over = Math.max(0, inst.ideeenPerWeek - gebruikt);
+  let reden = null;
+  if (open.length >= inst.maxOpenIdeeblogs) reden = 'nog_open';
+  else if (over === 0) reden = 'tegoed_op';
+  return {
+    perWeek: inst.ideeenPerWeek,
+    gebruikt,
+    over,
+    magNu: reden === null,
+    reden,
+    openTitel: reden === 'nog_open' ? (open[0].titel || '') : '',
+    volgendeWeek: naarDatum(dezeWeek + 7 * DAG)
+  };
+}
+
 // Voor de agenda in het portaal: per dag of hij vrij is, met reden als hij bezet is.
 function dagenOverzicht(invoer) {
   const inv = invoer || {};
@@ -216,4 +244,4 @@ function dagenOverzicht(invoer) {
   return dagen;
 }
 
-module.exports = { STANDAARD, controleerIdee, dagenOverzicht, leesInstellingen, vindVrijeDag, weekStart, dagStart };
+module.exports = { STANDAARD, controleerIdee, tegoed, dagenOverzicht, leesInstellingen, vindVrijeDag, weekStart, dagStart };

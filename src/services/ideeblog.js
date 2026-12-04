@@ -40,6 +40,7 @@ async function dagen(clientId, naam, deps, nu) {
   return {
     dagen: regels.dagenOverzicht({ nu, items, instellingen, aantalDagen: 75, vroegsteDatum: vroegsteDatum(nu) }),
     instellingen,
+    tegoed: regels.tegoed({ nu, items, instellingen }),
     vroegsteDatum: vroegsteDatum(nu)
   };
 }
