@@ -178,7 +178,7 @@ function switchTab(tab) {
   // Een tab van een product dat de klant niet heeft, openen we nooit (ook niet via een link met #paginas).
   const pr = state.producten || { blogr: true, pagr: false };
   if (['paginas', 'pagrOverzicht', 'pagrResultaten'].includes(tab) && !pr.pagr) tab = 'overzicht';
-  if (!pr.blogr && ['overzicht', 'blogs', 'prestaties', 'aiZichtbaarheid', 'rapportages', 'merkprofiel', 'kennisdocument', 'beeldbank', 'publiceren'].includes(tab)) tab = 'pagrOverzicht';
+  if (!pr.blogr && ['overzicht', 'blogs', 'prestaties', 'aiZichtbaarheid', 'rapportages', 'merkprofiel', 'kennisdocument', 'beeldbank', 'publiceren', 'ideeblog'].includes(tab)) tab = 'pagrOverzicht';
   state.activeTab = tab;
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === tab);
@@ -200,6 +200,9 @@ function switchTab(tab) {
   document.getElementById('kennisdocumentTab').classList.toggle('hidden', tab !== 'kennisdocument');
   const merkprofielTab = document.getElementById('merkprofielTab');
   if (merkprofielTab) merkprofielTab.classList.toggle('hidden', tab !== 'merkprofiel');
+  const ideeblogTab = document.getElementById('ideeblogTab');
+  if (ideeblogTab) ideeblogTab.classList.toggle('hidden', tab !== 'ideeblog');
+  if (tab === 'ideeblog' && window.loadIdeeblog) window.loadIdeeblog(state.clientId);
   const beeldbankTab = document.getElementById('beeldbankTab');
   if (beeldbankTab) beeldbankTab.classList.toggle('hidden', tab !== 'beeldbank');
   if (tab === 'beeldbank' && window.loadBeeldbank) window.loadBeeldbank();
@@ -241,6 +244,8 @@ async function loadItems() {
   state.items = data.items;
   const newIdeaBtn = document.getElementById('newIdeaBtn');
   if (newIdeaBtn) newIdeaBtn.classList.toggle('hidden', !state.ideaEnrichmentEnabled);
+  const ideeblogTabBtn = document.getElementById('ideeblogTabBtn');
+  if (ideeblogTabBtn) ideeblogTabBtn.classList.toggle('hidden', !state.ideaEnrichmentEnabled);
   const prestatiesTabBtn = document.getElementById('prestatiesTabBtn');
   if (prestatiesTabBtn) prestatiesTabBtn.classList.toggle('hidden', !state.performanceEnabled);
   const rapportagesTabBtn = document.getElementById('rapportagesTabBtn');

@@ -342,6 +342,38 @@ async function getPerformanceLog(clientId, days = 90) {
 // Aantal ideeën dat de klant deze maand al heeft aangedragen (voor de limiet per maand). Alleen rijen met het vakje
 // "Idee van klant" tellen: onderwerpen van de topic generators mogen de klant niet blokkeren. Zo'n idee telt mee als
 // het deze maand is aangemaakt en nog Idee is, of als het deze maand is verrijkt.
+// Ideeblog van de klant (bloggenerator): een geplande blog met de feiten van de klant. De Shared Blog Generatie
+// pakt hem op de gekozen datum op, zoals elke geplande blog. De feiten staan ook in de n8n tabel ideeblog_feiten.
+async function createIdeeblog(clientId, { titel, hoofdkeyword, slug, feiten, datum }) {
+  const config = getClient(clientId);
+  const notion = getNotionClient(clientId);
+  const rt = (t) => ({ rich_text: [{ text: { content: String(t || '').slice(0, 2000) } }] });
+  const properties = {
+    [config.fields.title]: { title: [{ text: { content: String(titel || '').slice(0, 2000) } }] },
+    [config.fields.status]: { select: { name: config.statusValues.planned } },
+    [config.fields.publishDate]: { date: { start: datum } }
+  };
+  if (config.fields.mainKeyword && hoofdkeyword) properties[config.fields.mainKeyword] = rt(hoofdkeyword);
+  if (config.fields.slug && slug) properties[config.fields.slug] = rt(slug);
+  if (config.fields.customerNotes && feiten) properties[config.fields.customerNotes] = rt(feiten);
+  const vakje = await klantIdeeVeld(notion, config);
+  if (vakje) properties[vakje] = { checkbox: true };
+  try {
+    const db = await notion.databases.retrieve({ database_id: config.databaseId });
+    const dbProps = db.properties || {};
+    if (dbProps['Controle']) properties['Controle'] = rt('Ideeblog van de klant, geschreven op de feiten van de klant. Geen zoekdata.');
+    if (dbProps['Keyword bron']) properties['Keyword bron'] = rt('door de klant opgegeven');
+  } catch (err) { /* kolommen zijn optioneel */ }
+  const delen = [];
+  for (let i = 0; i < String(feiten || '').length; i += 1800) delen.push(String(feiten).slice(i, i + 1800));
+  const children = [
+    { object: 'block', type: 'callout', callout: { icon: { emoji: '💡' }, rich_text: [{ text: { content: 'Ideeblog van de klant. De blog wordt alleen op deze feiten geschreven.' } }] } },
+    ...delen.map((d) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: d } }] } }))
+  ];
+  const page = await notion.pages.create({ parent: { database_id: config.databaseId }, properties, children });
+  return { id: page.id };
+}
+
 async function telIdeeenDezeMaand(clientId) {
   const config = getClient(clientId);
   const maand = new Date().toISOString().slice(0, 7);
@@ -363,6 +395,7 @@ module.exports = {
   approveItem,
   rejectItem,
   createIdea,
+  createIdeeblog,
   listIdeaProposals,
   decideIdeaProposal,
   getPerformanceLog,

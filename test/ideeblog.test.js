@@ -35,3 +35,43 @@ test('een fout bij het lezen van de Clients rij valt terug op de standaard', asy
   assert.strictEqual(res.dagen.length, 75);
   assert.strictEqual(res.instellingen.ideeenPerWeek, 1);
 });
+
+const MAAK_NU = new Date('2026-12-04T12:00:00Z');
+const MAAK_FEITEN = 'De kerstbomenverkoop start zaterdag 5 december en loopt door tot zondag 13 december zolang de voorraad strekt. Op zaterdag 12 december is er een kerstborrel met vuurtje, hapje en drankje.';
+
+function maakDeps(extra) {
+  const log = {};
+  const d = Object.assign({
+    lijstBlogs: async () => [],
+    zoekRij: async () => null,
+    maakPagina: async (id, data) => { log.pagina = data; return { id: 'p1' }; },
+    bewaarFeiten: async (rij) => { log.feiten = rij; },
+    stuurMelding: async (chat, tekst) => { log.melding = { chat, tekst }; }
+  }, extra);
+  return { d, log };
+}
+
+test('maak: maakt pagina, bewaart feiten en stuurt melding', async () => {
+  const { d, log } = maakDeps();
+  const uit = await ideeblog.maak('roots', 'Hostel Roots', { titel: 'Kerstbomen kopen bij Hostel Roots', feiten: MAAK_FEITEN, gewenstDatum: '2026-12-09' }, d, MAAK_NU);
+  assert.strictEqual(uit.ok, true);
+  assert.strictEqual(log.pagina.slug, 'kerstbomen-kopen-bij-hostel-roots');
+  assert.strictEqual(log.feiten.page_id, 'p1');
+  assert.strictEqual(log.melding.chat, '-5035430754');
+  assert.ok(log.melding.tekst.includes('Hostel Roots'));
+});
+
+test('maak: te weinig feiten maakt niets aan', async () => {
+  let gemaakt = false;
+  const { d } = maakDeps({ maakPagina: async () => { gemaakt = true; return { id: 'x' }; } });
+  const uit = await ideeblog.maak('roots', 'Hostel Roots', { titel: 'Test', feiten: 'te kort', gewenstDatum: '2026-12-09' }, d, MAAK_NU);
+  assert.strictEqual(uit.ok, false);
+  assert.strictEqual(gemaakt, false);
+});
+
+test('controle: vandaag kiezen kan niet zonder IDEEBLOG_DIRECT', async () => {
+  const { d } = maakDeps();
+  const uit = await ideeblog.controle('roots', 'Hostel Roots', { titel: 'Kerstbomen', feiten: MAAK_FEITEN, gewenstDatum: '2026-12-04' }, d, MAAK_NU);
+  assert.strictEqual(uit.ok, false);
+  assert.ok(uit.blokkades.some((b) => b.code === 'datum_verleden'));
+});

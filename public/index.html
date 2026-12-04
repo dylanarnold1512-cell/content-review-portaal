@@ -66,6 +66,7 @@
         <div class="p-nav-label">Jullie merk</div>
         <button type="button" class="tab-btn p-nav-item hidden" data-tab="merkprofiel" id="merkprofielTabBtn"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Merkprofiel</button>
         <button type="button" class="tab-btn p-nav-item" data-tab="kennisdocument"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/></svg>Kennisdocument</button>
+        <button type="button" class="tab-btn p-nav-item hidden" data-tab="ideeblog" id="ideeblogTabBtn"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Bloggenerator</button>
         <button type="button" class="tab-btn p-nav-item hidden" data-tab="beeldbank" id="beeldbankTabBtn"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/></svg>Beeldbank</button>
       </div>
       <div class="p-nav-groep hidden" id="instellingenGroep">
@@ -159,6 +160,30 @@
     </div>
   </div>
 
+  <div id="ideeblogTab" class="tab-panel hidden">
+    <div class="p-pagina">
+      <div class="p-ov-kop"><div><h1>Bloggenerator</h1><p>Hier schrijf je zelf een extra blog, naast de blogs die wij al voor jullie plannen. Vertel ons het onderwerp en de feiten, kies een datum en wij schrijven de blog. Daarna komt hij bij jou ter controle. Hoe meer feiten je geeft, hoe beter de blog. Wij verzinnen niets bij, de blog wordt alleen op jouw feiten geschreven.</p></div></div>
+      <section class="p-kaart kd-kaart">
+        <h3 class="kd-kaart-titel">Nieuwe blog</h3>
+        <p id="ibTegoed" class="ib-tegoed"></p>
+        <label class="ib-label" for="ibTitel">Waar gaat de blog over?</label>
+        <input type="text" id="ibTitel" class="bb-hint" maxlength="200" placeholder="Bijvoorbeeld: Kerstbomen kopen bij Hostel Roots">
+        <label class="ib-label" for="ibFeiten">Feiten voor de blog</label>
+        <textarea id="ibFeiten" class="bb-hint ib-feiten" rows="9" maxlength="5000" placeholder="Wat moet erin staan? Data, tijden, prijzen, wat er te doen is, voor wie het is, wat er speciaal aan is. Schrijf het gewoon op zoals het in je hoofd zit."></textarea>
+        <p class="ib-hulp" id="ibWoorden"></p>
+        <label class="ib-label" for="ibZoekwoord">Zoekwoord (optioneel)</label>
+        <input type="text" id="ibZoekwoord" class="bb-hint" maxlength="100" placeholder="Waar zouden mensen op zoeken? Laat leeg als je het niet weet, dan kiezen wij.">
+        <label class="ib-label" for="ibDatum">Op welke dag moet de blog geschreven worden?</label>
+        <p class="ib-hulp">Kies een groene dag. Wij schrijven de blog op die dag, in de ochtend. Daarna staat hij bij Blogs ter controle en krijg je een mail. Keur je hem goed, dan gaat hij de eerstvolgende ochtend om 11.00 uur live. Groene dagen zijn dagen waarop geen andere blog staat, zodat blogs elkaar niet in de weg zitten.</p>
+        <div id="ibAgenda" class="ib-agenda"></div>
+        <input type="hidden" id="ibDatum">
+        <p id="ibGekozen" class="ib-hulp"></p>
+        <div id="ibMeldingen" class="ib-meldingen"></div>
+        <div class="ib-acties"><button type="button" class="p-knop" id="ibControleer">Controleer idee</button><button type="button" class="p-knop p-knop-hoofd" id="ibVerstuur" disabled>Schrijf mijn blog</button></div>
+        <p id="ibKlaar" class="ib-klaar hidden"></p>
+      </section>
+    </div>
+  </div>
   <div id="beeldbankTab" class="tab-panel hidden">
     <div class="p-pagina">
       <div class="p-ov-kop"><div><h1>Beeldbank</h1><p>Lever hier foto's aan voor jullie blogs. Wij verkleinen ze, geven ze een passende naam en alt tekst en zetten ze in de juiste map. Jullie hoeven niets te sorteren.</p></div></div>
@@ -256,6 +281,7 @@
 <script src="/ai-antwoord.js"></script>
 <script src="/ai-zichtbaarheid.js"></script>
 <script src="/beeldbank.js"></script>
+<script src="/ideeblog.js"></script>
 <script src="/goedkeuren.js"></script>
 <script src="/publiceren-aanbod.js"></script>
 <script src="/publiceren.js"></script>
