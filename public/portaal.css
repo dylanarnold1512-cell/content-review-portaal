@@ -1244,6 +1244,7 @@ button.pa-item:focus-visible, .pa-filter:focus-visible, .pa-volgende:focus-visib
 .ib-kaart h2 { margin: 0; font-size: 24px; letter-spacing: -0.015em; }
 .ib-stapnr { font-size: 13px; font-weight: 600; color: var(--p-tekst-zacht); }
 .ib-uitleg { margin: 0; font-size: 14px; line-height: 1.55; color: var(--p-tekst-zacht); }
+.ib-agenda-uitleg { margin-top: 10px; }
 .ib-veld { font-size: 17px; padding: 14px 16px; border: 1px solid var(--p-rand-sterk); border-radius: 10px; width: 100%; box-sizing: border-box; color: var(--p-tekst); background: #fff; }
 textarea.ib-veld { font-size: 16px; line-height: 1.5; resize: vertical; min-height: 200px; }
 .ib-veld:focus, .ib-stap-knop:focus-visible, .ib-dag:focus-visible { outline: 2px solid var(--p-plan); outline-offset: 1px; }
