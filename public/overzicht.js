@@ -107,7 +107,7 @@
       : s.stand === 'nieuw' ? '<span class="p-ov-chip"><i class="p-ov-punt p-ov-punt-plan"></i>Opstart in gang</span>'
       : s.bijgewerkt ? '<span class="p-ov-chip"><i class="p-ov-punt"></i>Bijgewerkt ' + esc(Fm.datumKort(s.bijgewerkt)) + '</span>' : '';
     const sub = 'Alles wat Advertisr voor ' + (state.clientNaam || 'jullie') + ' doet, op één plek.' + (s.stand === 'nieuw' ? '' : (s.google.status === 'ok' && s.google.heeftData ? ' Cijfers over de laatste 28 dagen.' : ''));
-    return V().kop({ titel: 'Overzicht', tekst: sub, acties: chip + (state.ideaEnrichmentEnabled ? '<button type="button" class="p-knop p-knop-hoofd" data-actie="idee">' + ic('plus') + 'Idee aandragen</button>' : '') });
+    return V().kop({ titel: 'Overzicht', tekst: sub, acties: chip + (state.ideaEnrichmentEnabled ? '<button type="button" class="p-knop p-knop-hoofd" data-tab="ideeblog">' + ic('plus') + 'Eigen blog schrijven</button>' : '') });
   }
 
   function statusBalk(s, M, state) {
