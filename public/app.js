@@ -648,7 +648,7 @@ function renderList() {
       ${datumVak}
       <div class="p-bl-rij-tekst">
         <div class="p-bl-rij-titel">${escapeHtml(item.titel || '(geen titel)')}${isNieuwBlog(item) ? ' <span class="nieuw-label">Nieuw</span>' : ''}</div>
-        ${item.cluster ? `<div class="p-ov-rij-meta"><span class="p-ov-tag">${escapeHtml(item.cluster)}</span></div>` : ''}
+        ${item.cluster || item.vanKlant ? `<div class="p-ov-rij-meta">${item.vanKlant ? '<span class="p-ov-tag">Jouw idee</span>' : ''}${item.cluster ? `<span class="p-ov-tag">${escapeHtml(item.cluster)}</span>` : ''}</div>` : ''}
       </div>
       ${PortaalUI.pil(item.status || '', tone)}
     </div>`;
@@ -745,6 +745,7 @@ async function renderDetail() {
       <div>
         <h2 class="detail-title">${escapeHtml(item.titel)}</h2>
         <div class="detail-tags">
+          ${item.vanKlant ? '<span class="tag">Jouw idee</span>' : ''}
           ${item.categorie ? `<span class="tag">${escapeHtml(item.categorie)}</span>` : ''}
           ${item.publicatiedatum ? `<span class="tag">Publicatiedatum: ${escapeHtml(PortaalFormat.datumLang(item.publicatiedatum) || item.publicatiedatum)}</span>` : ''}
         </div>
