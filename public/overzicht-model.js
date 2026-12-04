@@ -44,7 +44,7 @@
       .map((i) => ({ item: i, datum: dagTekst(i.publicatiedatum) }))
       .filter((x) => geldig(x.datum) && x.datum >= vandaag)
       .sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0))
-      .map((x) => ({ id: x.item.id, titel: x.item.titel || '(geen titel)', datum: x.datum, dagen: dagenTot(x.datum, vandaag), status: x.item.status, cluster: x.item.cluster || '' }));
+      .map((x) => ({ id: x.item.id, titel: x.item.titel || '(geen titel)', datum: x.datum, dagen: dagenTot(x.datum, vandaag), status: x.item.status, cluster: x.item.cluster || '', vanKlant: Boolean(x.item.vanKlant) }));
     const zonderDatum = gepland.filter((i) => !geldig(dagTekst(i.publicatiedatum))).length;
 
     const g = bronData(inv && inv.google);

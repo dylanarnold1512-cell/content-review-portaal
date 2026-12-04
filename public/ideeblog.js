@@ -258,8 +258,21 @@
     else { const t = el('ibTegoed'); if (t) t.textContent = tegoedTekst(); }
   }
 
+  // Het label Nieuw bij het tabblad verdwijnt zodra de klant het tabblad heeft geopend. Per browser en per klant, alleen een gemak.
+  function gezienSleutel(id) { return 'ib_gezien_' + id; }
+  function nieuwLabelBijwerken(id) {
+    const label = el('ideeblogNieuw');
+    if (!label) return;
+    let gezien = false;
+    try { gezien = window.localStorage.getItem(gezienSleutel(id)) === '1'; } catch (e) { gezien = false; }
+    label.classList.toggle('hidden', gezien);
+  }
+  window.ideeblogNieuwLabel = nieuwLabelBijwerken;
+
   window.loadIdeeblog = function (id) {
     if (clientId !== id) { clientId = id; Object.assign(st, leegIdee()); controle = null; }
+    try { window.localStorage.setItem(gezienSleutel(id), '1'); } catch (e) { /* geen opslag, geen probleem */ }
+    nieuwLabelBijwerken(id);
     if (!el('ibRoot').children.length) teken(false);
     laad();
   };
