@@ -41,3 +41,6 @@
 .gaa-detail-voet { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--p-tekst-vaag); }
 .gaa-sleutel { font-family: ui-monospace, monospace; }
 @media (max-width: 700px) { .gaa-tegels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gaa-detail { margin-left: 0; } }
+
+.gaa-notities { margin: 12px 0 0; }
+.gaa-notitie { background: #fff; border: 1px solid var(--border); border-radius: var(--p-hoek-m); padding: 10px 14px; margin-top: 8px; font-size: 13px; }

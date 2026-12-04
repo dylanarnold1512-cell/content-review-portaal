@@ -618,7 +618,11 @@ router.post('/backlog/:pageId', requireAdmin, async (req, res) => {
 // Google Ads agent: actiepunten uit het register in n8n (Data Table agent_actiepunten).
 router.get('/google-ads-agent', requireAdmin, async (req, res) => {
   try {
-    res.json({ punten: await googleAdsAgent.lijst(), statussen: googleAdsAgent.STATUSSEN });
+    const punten = await googleAdsAgent.lijst();
+    // De notities zijn een extra: ontbreken ze, dan blijven de punten gewoon zichtbaar.
+    let notities = [];
+    try { notities = await googleAdsAgent.notities(); } catch (_) { /* negeren */ }
+    res.json({ punten, notities, statussen: googleAdsAgent.STATUSSEN });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
