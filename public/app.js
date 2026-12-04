@@ -704,9 +704,14 @@ async function renderDetail() {
   }
 
   const isReviewStatus = item.status === state.statusValues.review;
-  const feedbackBlock = item.opmerkingenKlant
-    ? `<div class="feedback-box"><span class="seo-label" style="color:var(--accent);">Opmerkingen klant</span>${item.opmerkingenKlant}</div>`
-    : '';
+  // Een mislukte blog schrijft de interne QA tekst in dit veld. Die is voor ons
+  // bedoeld, niet voor de klant. De klant ziet dan een korte, rustige melding.
+  const qaTekst = item.status === 'Fout' || /^QA niet gehaald/i.test(String(item.opmerkingenKlant || ''));
+  const feedbackBlock = qaTekst
+    ? `<div class="feedback-box"><span class="seo-label" style="color:var(--accent);">Even geduld</span>Deze blog is nog niet gelukt. Wij kijken ernaar en laten het je weten. Je hoeft niets te doen.</div>`
+    : item.opmerkingenKlant
+      ? `<div class="feedback-box"><span class="seo-label" style="color:var(--accent);">Opmerkingen klant</span>${item.opmerkingenKlant}</div>`
+      : '';
 
   // Contentstrategie: waarom dit onderwerp, op basis van welk keyword en
   // welke data. Los van de meetbare resultaten (die staan op de Prestaties-
