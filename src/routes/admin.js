@@ -9,6 +9,7 @@ const notionService = require('../services/notion');
 const intakeService = require('../services/intake');
 const onboardingService = require('../services/onboarding');
 const backlogService = require('../services/backlog');
+const googleAdsAgent = require('../services/googleAdsAgent');
 const lpKlantgegevens = require('../lp/klantgegevens');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const cockpitService = require('../services/cockpit');
@@ -608,6 +609,25 @@ router.post('/backlog/:pageId', requireAdmin, async (req, res) => {
   try {
     const { status, prioriteit } = req.body || {};
     await backlogService.zet(req.params.pageId, { status, prioriteit });
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Google Ads agent: actiepunten uit het register in n8n (Data Table agent_actiepunten).
+router.get('/google-ads-agent', requireAdmin, async (req, res) => {
+  try {
+    res.json({ punten: await googleAdsAgent.lijst(), statussen: googleAdsAgent.STATUSSEN });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/google-ads-agent/status', requireAdmin, async (req, res) => {
+  try {
+    const { sleutel, status, afwijsreden } = req.body || {};
+    await googleAdsAgent.zetStatus(sleutel, { status, afwijsreden, door: 'portaal' });
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
