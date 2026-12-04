@@ -1311,3 +1311,7 @@ textarea.ib-veld { font-size: 16px; line-height: 1.5; resize: vertical; min-heig
 .p-hero-kort { padding: 26px 32px; margin-bottom: 18px; }
 .p-hero-titel { margin: 0; font-size: clamp(26px, 3vw, 38px); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; color: #fff; }
 .p-hero-kort .p-hero-links { gap: 8px; }
+.ib-vraag { display: flex; flex-direction: column; gap: 6px; }
+.ib-vraag-label { font-size: 15px; font-weight: 600; color: var(--p-tekst); }
+.ib-opt { font-size: 12px; font-weight: 500; color: var(--p-tekst-zacht); margin-left: 6px; }
+textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14px; }

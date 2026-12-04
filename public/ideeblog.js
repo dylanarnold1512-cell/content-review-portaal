@@ -10,8 +10,18 @@
   let bezig = false;
   const MIN_WOORDEN = 20;
   const MIN_TITEL = 5;
-  const NAMEN = ['Onderwerp', 'Feiten', 'Zoekwoord', 'Datum', 'Controle'];
-  const leegIdee = () => ({ stap: 1, titel: '', feiten: '', zoekwoord: '', datum: '', klaar: false, klaarDatum: '' });
+  const GOED_WOORDEN = 60; // hieronder wordt de blog kort, daarboven is er genoeg om echt iets mee te schrijven
+  // Vragen in stap 2. De antwoorden worden met hun vraag samengevoegd tot een feitentekst voor de schrijver.
+  const VRAGEN = [
+    ['wat', 'Wat gebeurt er?', 'Wat is het, in je eigen woorden.', 'Bijvoorbeeld: Wij verkopen kerstbomen en op zaterdag 12 december is er een kerstborrel tussen de bomen.', 3, true],
+    ['wanneer', 'Wanneer is het?', 'Data en tijden. Ook tot wanneer het kan.', 'Bijvoorbeeld: Van zaterdag 5 tot en met zondag 13 december. De borrel is op zaterdag 12 december vanaf 16.00 uur.', 2, true],
+    ['waar', 'Waar is het?', 'Adres of plek. Is het bij jullie, schrijf dat dan kort op.', 'Bijvoorbeeld: Bij het hostel, op de binnenplaats.', 2, false],
+    ['prijs', 'Wat kost het?', 'Prijzen of een indicatie. Is het gratis, zeg dat dan.', 'Bijvoorbeeld: Bomen vanaf 25 euro. De borrel is gratis.', 2, false],
+    ['voor', 'Voor wie is het?', 'Wie mag of moet komen.', 'Bijvoorbeeld: Voor buurtbewoners, gezinnen en collega\'s.', 2, false],
+    ['bijzonder', 'Wat maakt het bijzonder?', 'Waarom komt iemand juist bij jullie?', 'Bijvoorbeeld: Wij zijn de enige in de buurt waar je een kerstboom kunt kopen.', 2, false],
+    ['extra', 'Nog iets wat erin moet?', 'Een detail, een actie, iets wat gasten vaak vragen.', '', 2, false]
+  ];  const NAMEN = ['Onderwerp', 'Feiten', 'Zoekwoord', 'Datum', 'Controle'];
+  const leegIdee = () => ({ stap: 1, titel: '', feiten: '', velden: {}, zoekwoord: '', datum: '', klaar: false, klaarDatum: '' });
   const st = leegIdee();
   const el = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -46,12 +56,16 @@
     return d ? DAGNAMEN[d.weekdag] + ' ' + d.dag + ' ' + MAANDEN[d.maand] : '';
   }
   function telWoorden(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
+  function aantalFeiten() { return Object.values(st.velden || {}).reduce((som, w) => som + telWoorden(w), 0); }
+  function samenstel() {
+    return VRAGEN.map((v) => ({ v, w: String((st.velden || {})[v[0]] || '').trim() })).filter((x) => x.w).map((x) => x.v[1].replace(/\?$/, '') + ': ' + x.w).join('\n');
+  }
   function invoer() {
     return { titel: st.titel.trim(), feiten: st.feiten.trim(), hoofdkeyword: st.zoekwoord.trim(), gewenstDatum: st.datum };
   }
   function magVerder() {
     if (st.stap === 1) return st.titel.trim().length >= MIN_TITEL;
-    if (st.stap === 2) return telWoorden(st.feiten) >= MIN_WOORDEN;
+    if (st.stap === 2) return Boolean(String((st.velden || {}).wat || '').trim() && String((st.velden || {}).wanneer || '').trim()) && aantalFeiten() >= MIN_WOORDEN;
     if (st.stap === 4) return Boolean(st.datum);
     return true;
   }
@@ -145,10 +159,12 @@
         '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: Kerstbomen kopen bij Hostel Roots">';
     }
     if (st.stap === 2) {
+      const velden = VRAGEN.map((v) => '<div class="ib-vraag"><label class="ib-vraag-label" for="ibF_' + v[0] + '">' + v[1] + (v[5] ? '' : ' <span class="ib-opt">optioneel</span>') + '</label>' +
+        '<span class="ib-uitleg">' + v[2] + '</span>' +
+        '<textarea id="ibF_' + v[0] + '" data-veld="' + v[0] + '" class="ib-veld ib-veld-kort" rows="' + v[4] + '" maxlength="1500" placeholder="' + esc(v[3]) + '">' + esc((st.velden || {})[v[0]] || '') + '</textarea></div>').join('');
       return '<div class="ib-stapnr">Stap 2 van 5</div><h2>Wat moet erin staan?</h2>' +
-        '<label class="ib-uitleg" for="ibFeiten">Data, tijden, prijzen, wat er te doen is, voor wie het is. Schrijf het zoals het in je hoofd zit.</label>' +
-        '<textarea id="ibFeiten" class="ib-veld" rows="9" maxlength="5000" placeholder="Bijvoorbeeld: Zaterdag 12 december is onze kerstborrel, vanaf 16.00 uur. De kerstbomen zijn te koop tot zondag 13 december...">' + esc(st.feiten) + '</textarea>' +
-        '<div><div class="ib-balk"><div id="ibBalk"></div></div><div class="ib-teller" id="ibTeller"></div></div>';
+        '<p class="ib-uitleg">Wij schrijven alleen wat jij hier opschrijft en verzinnen niets bij. Hoe meer je invult, hoe sterker de blog wordt. Alleen de eerste twee vragen zijn verplicht.</p>' +
+        velden + '<div><div class="ib-balk"><div id="ibBalk"></div></div><div class="ib-teller" id="ibTeller"></div></div>';
     }
     if (st.stap === 3) {
       return '<div class="ib-stapnr">Stap 3 van 5, optioneel</div><h2>Waar zouden mensen op zoeken?</h2>' +
@@ -161,7 +177,7 @@
         tekenAgenda() + agendaUitleg() +
         '<div class="ib-legenda"><span><i class="l-vrij"></i>Vrij</span><span><i class="l-bezet"></i>Niet beschikbaar</span><span><i class="l-gekozen"></i>Jouw keuze</span></div>';
     }
-    const n = telWoorden(st.feiten);
+    const n = aantalFeiten();
     const kort = st.feiten.length > 140 ? st.feiten.slice(0, 140) + '...' : st.feiten;
     const rij = (label, waarde, naar) => '<div class="ib-ov-rij"><div><div class="ib-ov-label">' + label + '</div><div class="ib-ov-waarde">' + esc(waarde) + '</div></div><button type="button" class="ib-aanpas" data-ga="' + naar + '">Aanpassen</button></div>';
     return '<div class="ib-stapnr">Stap 5 van 5</div><h2>Klopt dit allemaal?</h2>' +
@@ -202,12 +218,12 @@
     if (k) k.disabled = !magVerder();
     const t = el('ibTeller');
     if (t) {
-      const n = telWoorden(st.feiten);
-      t.textContent = n === 0 ? 'Begin gewoon met typen. Je hebt minstens ' + MIN_WOORDEN + ' woorden nodig.' : n < MIN_WOORDEN ? n + ' woorden. Nog ' + (MIN_WOORDEN - n) + ' te gaan voor een goede blog.' : n + ' woorden. Goed, hier kunnen we mee werken.';
-      t.classList.toggle('goed', n >= MIN_WOORDEN);
+      const n = aantalFeiten();
+      t.textContent = n === 0 ? 'Begin met de eerste vraag. Je hebt minstens ' + MIN_WOORDEN + ' woorden nodig.' : n < MIN_WOORDEN ? n + ' woorden. Nog ' + (MIN_WOORDEN - n) + ' te gaan om verder te kunnen.' : n < GOED_WOORDEN ? n + ' woorden. Dat kan, maar de blog wordt dan kort. Vul gerust meer aan, bijvoorbeeld waar het is, wat het kost en wat het bijzonder maakt.' : n + ' woorden. Goed, hier kunnen we een sterke blog van maken.';
+      t.classList.toggle('goed', n >= GOED_WOORDEN);
       const b = el('ibBalk');
-      b.style.width = Math.min(100, Math.round((n / MIN_WOORDEN) * 100)) + '%';
-      b.classList.toggle('vol', n >= MIN_WOORDEN);
+      b.style.width = Math.min(100, Math.round((n / GOED_WOORDEN) * 100)) + '%';
+      b.classList.toggle('vol', n >= GOED_WOORDEN);
     }
   }
 
@@ -216,7 +232,8 @@
     root.querySelectorAll('[data-ga]').forEach((b) => b.addEventListener('click', () => { const nr = Number(b.dataset.ga); if (nr < st.stap) naarStap(nr); }));
     root.querySelectorAll('button.ib-vrij').forEach((b) => b.addEventListener('click', () => { st.datum = b.dataset.datum; teken(); }));
     const veld = (id, sleutel) => { const e = el(id); if (e) e.addEventListener('input', () => { st[sleutel] = e.value; werkBij(); }); };
-    veld('ibTitel', 'titel'); veld('ibFeiten', 'feiten'); veld('ibZoekwoord', 'zoekwoord');
+    veld('ibTitel', 'titel'); veld('ibZoekwoord', 'zoekwoord');
+    root.querySelectorAll('[data-veld]').forEach((e) => e.addEventListener('input', () => { st.velden[e.dataset.veld] = e.value; st.feiten = samenstel(); werkBij(); }));
     const volgende = el('ibVolgende');
     if (volgende) volgende.addEventListener('click', () => { if (magVerder()) naarStap(st.stap + 1); });
     const terug = el('ibTerug');
@@ -234,7 +251,7 @@
     el('ibRoot').innerHTML = st.klaar ? tekenKlaar() : (tekenGeblokkeerd() || tekenWizard());
     koppel();
     if (focus === false || st.klaar || (tegoed && !tegoed.magNu)) return;
-    const veld = el('ibTitel') || el('ibFeiten') || el('ibZoekwoord');
+    const veld = el('ibTitel') || el('ibF_wat') || el('ibZoekwoord');
     if (veld) { veld.focus(); const l = veld.value.length; if (veld.setSelectionRange) veld.setSelectionRange(l, l); }
   }
 
