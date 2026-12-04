@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/portaal.css">
 <link rel="stylesheet" href="/admin.css">
 <link rel="stylesheet" href="/backlog.css">
+<link rel="stylesheet" href="/google-ads-agent.css">
 <link rel="stylesheet" href="/admin-rust.css">
 <style>.ad-pagr-frame{display:block;width:100%;height:calc(100vh - 8px);border:0;background:transparent;color-scheme:light}</style>
 </head>
@@ -56,6 +57,7 @@
         <button type="button" class="p-nav-item" data-view="rapportstart"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Rapportages</button>
         <button type="button" class="p-nav-item" data-view="rapportbulk"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>Rapportages in een keer</button>
         <button type="button" class="p-nav-item" data-view="backlog"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>Backlog</button>
+        <button type="button" class="p-nav-item" data-view="googleadsagent"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Google Ads agent</button>
       </div>
     </nav>
     <div class="p-side-voet">
@@ -84,6 +86,7 @@
     <div id="viewRapportstart" class="tab-panel hidden"></div>
     <div id="viewRapportbulk" class="tab-panel hidden"></div>
     <div id="viewBacklog" class="tab-panel hidden"></div>
+    <div id="viewGoogleadsagent" class="tab-panel hidden"></div>
 
     <div id="viewIdeeen" class="tab-panel hidden">
       <div class="p-pagina">
@@ -272,5 +275,6 @@
 <script src="/rapport-start.js"></script>
 <script src="/rapport-bulk.js"></script>
 <script src="/backlog.js"></script>
+<script src="/google-ads-agent.js"></script>
 </body>
 </html>

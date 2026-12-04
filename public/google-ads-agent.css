@@ -1,0 +1,43 @@
+/* Google Ads agent. Gebruikt de kleuren en vaste betekenissen uit portaal.css. */
+.gaa-pagina { max-width: 1100px; margin: 0; }
+.gaa-tegels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.gaa-tegel { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-radius: var(--p-hoek); box-shadow: var(--p-schaduw); cursor: pointer; text-align: left; color: var(--p-tekst); transition: border-color .15s; }
+.gaa-tegel:hover { border-color: var(--p-rand-sterk); }
+.gaa-tegel.actief { border-color: var(--p-tekst); }
+.gaa-tegel-getal { font-size: 26px; font-weight: 600; line-height: 1.1; }
+.gaa-tegel-label { font-size: 13px; color: var(--p-tekst-zacht); }
+.gaa-t-hoog .gaa-tegel-getal { color: var(--p-fout); }
+.gaa-t-middel .gaa-tegel-getal { color: var(--p-let-op); }
+.gaa-t-gedaan .gaa-tegel-getal { color: var(--p-goed); }
+
+.gaa-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 12px; }
+.gaa-filter { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--p-tekst-zacht); min-width: 0; }
+.gaa-filter select, .gaa-filter input[type="search"] { font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--p-rand-sterk); border-radius: var(--p-hoek-m); background: #fff; color: var(--p-tekst); max-width: 100%; }
+.gaa-zoek { flex: 1 1 240px; }
+.gaa-zoek input { width: 100%; }
+.gaa-aantal { margin: 12px 0 8px; font-size: 13px; color: var(--p-tekst-vaag); }
+.gaa-leeg { color: var(--p-tekst-vaag); font-size: 14px; }
+
+.gaa-punt { background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--p-rand-sterk); border-radius: var(--p-hoek-m); box-shadow: var(--p-schaduw); padding: 12px 14px; margin-bottom: 8px; }
+.gaa-punt.gaa-rail-hoog { border-left-color: var(--p-fout); }
+.gaa-punt.gaa-rail-middel { border-left-color: var(--p-let-op); }
+.gaa-rij { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+.gaa-i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--p-rand-sterk); background: #fff; color: var(--p-tekst-zacht); font: inherit; font-size: 12px; cursor: pointer; flex: none; }
+.gaa-i.actief { background: var(--p-tekst); color: #fff; }
+.gaa-tekst { flex: 1 1 320px; min-width: 0; }
+.gaa-titel { font-size: 14px; font-weight: 600; color: var(--p-tekst); }
+.gaa-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.gaa-tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--p-vlak-2); color: var(--p-tekst-zacht); }
+.gaa-tag-prio { font-weight: 600; }
+.gaa-st-gedaan { background: var(--p-goed-zacht); color: var(--p-goed); }
+.gaa-acties { display: flex; gap: 8px; }
+.gaa-knop { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: var(--p-hoek-m); border: 1px solid var(--p-rand-sterk); background: #fff; color: var(--p-tekst); cursor: pointer; }
+.gaa-knop:hover { border-color: var(--p-tekst); }
+.gaa-knop-goed { background: var(--p-tekst); color: #fff; border-color: var(--p-tekst); }
+.gaa-detail { margin: 12px 0 0 34px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 13px; color: var(--p-tekst); }
+.gaa-detail-kop { font-size: 12px; font-weight: 600; color: var(--p-tekst-zacht); margin-top: 6px; }
+.gaa-detail p { margin: 2px 0 6px; line-height: 1.5; }
+.gaa-cijfers { white-space: pre-wrap; color: var(--p-tekst-zacht); }
+.gaa-detail-voet { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--p-tekst-vaag); }
+.gaa-sleutel { font-family: ui-monospace, monospace; }
+@media (max-width: 700px) { .gaa-tegels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .gaa-detail { margin-left: 0; } }
