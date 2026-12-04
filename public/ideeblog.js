@@ -67,6 +67,14 @@
     return '<ol class="ib-stappen">' + items + '</ol>';
   }
 
+  function vandaagDatum() { return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' }); }
+  function agendaUitleg() {
+    const v = vandaagDatum();
+    const dv = dagen.find((d) => d.datum === v);
+    let t = '<p class="ib-uitleg ib-agenda-uitleg">Grijze dagen zijn niet beschikbaar. Er staat dan al een blog, of er zit te weinig ruimte tussen twee blogs. We verspreiden je blogs bewust, want dat werkt beter in Google.</p>';
+    if (dv && !dv.vrij) t += '<p class="ib-uitleg ib-agenda-uitleg">Vandaag kan niet: ' + esc(redenTekst(dv).toLowerCase()) + '.</p>';
+    return t;
+  }
   function redenTekst(d) {
     if (d.vrij) return 'Vrij';
     return { te_vroeg: 'Te vroeg, de blog moet eerst geschreven worden', zelfde_dag: 'Er staat al een blog', te_dichtbij: 'Te dicht bij een andere blog', week_vol: 'Deze week zit vol' }[d.reden] || 'Niet beschikbaar';
@@ -126,8 +134,8 @@
     }
     if (st.stap === 4) {
       return '<div class="ib-stapnr">Stap 4 van 5</div><h2>Op welke dag schrijven wij de blog?</h2>' +
-        '<p class="ib-uitleg">Kies een groene dag. We schrijven in de ochtend, daarna staat hij ter controle bij Blogs. Keur je hem goed, dan gaat hij de volgende ochtend om 11.00 uur live.</p>' +
-        tekenAgenda() +
+        '<p class="ib-uitleg">Kies een groene dag. Kies je vandaag, dan schrijven we hem meteen. Kies je een andere dag, dan schrijven we hem die ochtend. Daarna krijg je een mail om hem te controleren. Keur je hem goed, dan gaat hij de volgende ochtend om 11.00 uur live.</p>' +
+        tekenAgenda() + agendaUitleg() +
         '<div class="ib-legenda"><span><i class="l-vrij"></i>Vrij</span><span><i class="l-bezet"></i>Niet beschikbaar</span><span><i class="l-gekozen"></i>Jouw keuze</span></div>';
     }
     const n = telWoorden(st.feiten);
@@ -154,12 +162,13 @@
 
   function tekenKlaar() {
     const dl = datumLang(st.klaarDatum);
+    const vandaag = st.klaarDatum === vandaagDatum();
     const kolom = (nr, kleur, achter, lijn) => '<div class="ib-tijd-kolom"><span class="ib-tijd-nr" style="background:' + achter + ';color:' + kleur + '">' + nr + '</span>' + (lijn ? '<span class="ib-tijd-lijn"></span>' : '') + '</div>';
     return '<section class="ib-klaar-kaart"><div class="ib-klaar-kop"><div class="ib-vink"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>' +
-      '<div><h2>Gelukt, je idee is binnen</h2><p>We schrijven je blog op ' + esc(dl) + '.</p></div></div>' +
+      '<div><h2>Gelukt, je idee is binnen</h2><p>' + (vandaag ? 'We schrijven je blog nu.' : 'We schrijven je blog op ' + esc(dl) + '.') + '</p></div></div>' +
       '<div><div class="ib-verder-kop">Zo gaat het verder</div>' +
-      '<div class="ib-tijdlijn">' + kolom(1, 'var(--p-goed)', 'var(--p-goed-zacht)', true) + '<div class="ib-tijd-tekst"><b>Wij schrijven je blog</b><span>Op ' + esc(dl) + ', in de ochtend. Op basis van jouw feiten.</span></div></div>' +
-      '<div class="ib-tijdlijn">' + kolom(2, 'var(--p-let-op)', 'var(--p-let-op-zacht)', true) + '<div class="ib-tijd-tekst"><b>Jij krijgt een mail om hem te controleren</b><span>Je leest hem bij Blogs. Past er iets niet? Laat het ons weten, dan passen we hem aan.</span></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(1, 'var(--p-goed)', 'var(--p-goed-zacht)', true) + '<div class="ib-tijd-tekst"><b>Wij schrijven je blog</b><span>' + (vandaag ? 'Dat gebeurt nu, op basis van jouw feiten. Het duurt even.' : 'Op ' + esc(dl) + ', in de ochtend. Op basis van jouw feiten.') + '</span></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(2, 'var(--p-let-op)', 'var(--p-let-op-zacht)', true) + '<div class="ib-tijd-tekst"><b>Jij krijgt een mail om hem te controleren</b><span>Zodra hij klaar is. Je leest hem bij Blogs. Past er iets niet? Laat het ons weten, dan passen we hem aan.</span></div></div>' +
       '<div class="ib-tijdlijn">' + kolom(3, 'var(--p-plan)', 'var(--p-plan-zacht)', false) + '<div class="ib-tijd-tekst"><b>Na goedkeuren gaat hij live</b><span>De eerstvolgende ochtend om 11.00 uur.</span></div></div></div>' +
       '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" id="ibNaarBlogs">Naar Blogs</button><button type="button" class="ib-licht" id="ibOpnieuw">Nog een idee invullen</button></div>' +
       '<div class="ib-voet">Een volgende eigen blog kan weer vanaf volgende week.</div></section>';
