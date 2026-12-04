@@ -187,7 +187,7 @@
       const [j, m, d] = b.datum.split('-');
       const review = s.review.some((r) => r.id === b.id);
       return '<button type="button" class="p-ov-rij" data-blog="' + esc(b.id) + '"><div class="p-ov-datum"><b>' + Number(d) + '</b><span>' + esc(Fm.datumKort(b.datum).split(' ')[1] || '') + '</span></div>' +
-        '<div class="p-ov-rij-tekst"><div class="p-ov-rij-titel">' + esc(b.titel) + '</div>' + (b.cluster ? '<div class="p-ov-rij-meta"><span class="p-ov-tag">' + esc(b.cluster) + '</span></div>' : '') + '</div>' +
+        '<div class="p-ov-rij-tekst"><div class="p-ov-rij-titel">' + esc(b.titel) + '</div>' + (b.cluster || b.vanKlant ? '<div class="p-ov-rij-meta">' + (b.vanKlant ? '<span class="p-ov-tag">Jouw idee</span>' : '') + (b.cluster ? '<span class="p-ov-tag">' + esc(b.cluster) + '</span>' : '') + '</div>' : '') + '</div>' +
         U_.pil(review ? 'Ter review' : 'Gepland', review ? 'let-op' : 'plan') + '</button>';
     }).join('');
     return V().inklap({ titel: 'Komende blogs', aantal: s.aantalKomend > s.komend.length ? s.komend.length + ' van ' + s.aantalKomend : s.komend.length, open: s.komend.length <= 4,

@@ -246,6 +246,7 @@ async function loadItems() {
   if (newIdeaBtn) newIdeaBtn.classList.toggle('hidden', !state.ideaEnrichmentEnabled);
   const ideeblogTabBtn = document.getElementById('ideeblogTabBtn');
   if (ideeblogTabBtn) ideeblogTabBtn.classList.toggle('hidden', !state.ideaEnrichmentEnabled);
+  if (window.ideeblogNieuwLabel) window.ideeblogNieuwLabel(state.clientId);
   const prestatiesTabBtn = document.getElementById('prestatiesTabBtn');
   if (prestatiesTabBtn) prestatiesTabBtn.classList.toggle('hidden', !state.performanceEnabled);
   const rapportagesTabBtn = document.getElementById('rapportagesTabBtn');
