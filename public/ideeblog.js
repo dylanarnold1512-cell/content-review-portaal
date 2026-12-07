@@ -156,7 +156,7 @@
     if (st.stap === 1) {
       return '<div class="ib-stapnr">Stap 1 van 5</div><h2>Waar gaat de blog over?</h2>' +
         '<label class="ib-uitleg" for="ibTitel">Een korte titel of onderwerp is genoeg.</label>' +
-        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: Kerstbomen kopen bij Hostel Roots">';
+        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: een actie, een evenement of een vraag die gasten vaak stellen">';
     }
     if (st.stap === 2) {
       const velden = VRAGEN.map((v) => '<div class="ib-vraag"><label class="ib-vraag-label" for="ibF_' + v[0] + '">' + v[1] + (v[5] ? '' : ' <span class="ib-opt">optioneel</span>') + '</label>' +
