@@ -280,8 +280,12 @@ test('bouwGoogle: geen overzicht telt niet als niet genoemd, fouten tellen niet 
   assert.strictEqual(g.week.start, '2026-11-09');
   assert.deepStrictEqual({ v: g.nu.vragen, m: g.nu.metOverzicht, g: g.nu.genoemd, c: g.nu.geciteerd }, { v: 2, m: 1, g: 1, c: 1 });
   assert.strictEqual(g.vorige.metOverzicht, 1);
-  assert.strictEqual(g.vragen.length, 1);
+  assert.strictEqual(g.vragen.length, 2);
   assert.strictEqual(g.vragen[0].url, 'https://www.voorbeeld.nl/pagina');
+  assert.strictEqual(g.vragen[0].overzicht, true);
+  assert.strictEqual(g.vragen[1].overzicht, false);
+  assert.strictEqual(g.vragen[1].genoemd, false);
+  assert.strictEqual(g.vragen[1].url, '');
 });
 
 test('bouwGoogle: zonder metingen leeg', () => {
