@@ -13,12 +13,12 @@
   const GOED_WOORDEN = 60; // hieronder wordt de blog kort, daarboven is er genoeg om echt iets mee te schrijven
   // Vragen in stap 2. De antwoorden worden met hun vraag samengevoegd tot een feitentekst voor de schrijver.
   const VRAGEN = [
-    ['wat', 'Wat gebeurt er?', 'Wat is het, in je eigen woorden.', 'Bijvoorbeeld: Wij verkopen kerstbomen en op zaterdag 12 december is er een kerstborrel tussen de bomen.', 3, true],
-    ['wanneer', 'Wanneer is het?', 'Data en tijden. Ook tot wanneer het kan.', 'Bijvoorbeeld: Van zaterdag 5 tot en met zondag 13 december. De borrel is op zaterdag 12 december vanaf 16.00 uur.', 2, true],
-    ['waar', 'Waar is het?', 'Adres of plek. Is het bij jullie, schrijf dat dan kort op.', 'Bijvoorbeeld: Bij het hostel, op de binnenplaats.', 2, false],
-    ['prijs', 'Wat kost het?', 'Prijzen of een indicatie. Is het gratis, zeg dat dan.', 'Bijvoorbeeld: Bomen vanaf 25 euro. De borrel is gratis.', 2, false],
+    ['wat', 'Wat gebeurt er?', 'Wat is het, in je eigen woorden.', 'Bijvoorbeeld: Wij organiseren een open dag en er is een proeverij met lokale producten.', 3, true],
+    ['wanneer', 'Wanneer is het?', 'Data en tijden. Ook tot wanneer het kan.', 'Bijvoorbeeld: Van zaterdag 5 tot en met zondag 13 december. De proeverij is op zaterdag 12 december vanaf 16.00 uur.', 2, true],
+    ['waar', 'Waar is het?', 'Adres of plek. Is het bij jullie, schrijf dat dan kort op.', 'Bijvoorbeeld: Bij ons op locatie, in de grote zaal.', 2, false],
+    ['prijs', 'Wat kost het?', 'Prijzen of een indicatie. Is het gratis, zeg dat dan.', 'Bijvoorbeeld: Toegang vanaf 10 euro. De proeverij is gratis.', 2, false],
     ['voor', 'Voor wie is het?', 'Wie mag of moet komen.', 'Bijvoorbeeld: Voor buurtbewoners, gezinnen en collega\'s.', 2, false],
-    ['bijzonder', 'Wat maakt het bijzonder?', 'Waarom komt iemand juist bij jullie?', 'Bijvoorbeeld: Wij zijn de enige in de buurt waar je een kerstboom kunt kopen.', 2, false],
+    ['bijzonder', 'Wat maakt het bijzonder?', 'Waarom komt iemand juist bij jullie?', 'Bijvoorbeeld: Wij zijn de enige in de buurt waar je dit kunt doen.', 2, false],
     ['extra', 'Nog iets wat erin moet?', 'Een detail, een actie, iets wat gasten vaak vragen.', '', 2, false]
   ];  const NAMEN = ['Onderwerp', 'Feiten', 'Zoekwoord', 'Datum', 'Controle'];
   const leegIdee = () => ({ stap: 1, titel: '', feiten: '', velden: {}, zoekwoord: '', datum: '', klaar: false, klaarDatum: '' });
@@ -156,7 +156,7 @@
     if (st.stap === 1) {
       return '<div class="ib-stapnr">Stap 1 van 5</div><h2>Waar gaat de blog over?</h2>' +
         '<label class="ib-uitleg" for="ibTitel">Een korte titel of onderwerp is genoeg.</label>' +
-        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: Kerstbomen kopen bij Hostel Roots">';
+        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: een actie, een evenement of een vraag die gasten vaak stellen">';
     }
     if (st.stap === 2) {
       const velden = VRAGEN.map((v) => '<div class="ib-vraag"><label class="ib-vraag-label" for="ibF_' + v[0] + '">' + v[1] + (v[5] ? '' : ' <span class="ib-opt">optioneel</span>') + '</label>' +
@@ -169,7 +169,7 @@
     if (st.stap === 3) {
       return '<div class="ib-stapnr">Stap 3 van 5, optioneel</div><h2>Waar zouden mensen op zoeken?</h2>' +
         '<label class="ib-uitleg" for="ibZoekwoord">Dit helpt de blog gevonden te worden in Google. Weet je het niet? Laat het leeg, dan kiezen wij.</label>' +
-        '<input id="ibZoekwoord" type="text" class="ib-veld" maxlength="100" value="' + esc(st.zoekwoord) + '" placeholder="Bijvoorbeeld: kerstboom kopen Tilburg">';
+        '<input id="ibZoekwoord" type="text" class="ib-veld" maxlength="100" value="' + esc(st.zoekwoord) + '" placeholder="Bijvoorbeeld: open dag in de buurt">';
     }
     if (st.stap === 4) {
       return '<div class="ib-stapnr">Stap 4 van 5</div><h2>Op welke dag schrijven wij de blog?</h2>' +
