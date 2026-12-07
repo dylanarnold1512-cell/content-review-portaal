@@ -59,8 +59,8 @@
     if (!getoond.length) return '';
     const maxI = Math.max(1, ...getoond.map((x) => x.i));
     const rijen = getoond.map((x) => `<tr><td class="zw-q"><div class="zw-naam">${esc(x.q)}</div><div class="zw-balk"><span style="width:${Math.max(2, Math.round((x.i / maxI) * 100))}%"></span></div></td><td class="zw-num">${nl(x.i)}</td><td class="zw-num">${nl(x.c)}</td><td class="zw-num">${positieChip(x.p)}</td></tr>`).join('');
-    const meer = !o.zonderMeer && lijst.length > (o.aantal || 8)
-      ? `<button type="button" class="pv-toggle" data-zw-meer>${o.alle ? 'Toon minder' : `Toon alle ${lijst.length} zoekwoorden`}</button>` : '';
+    const meer = lijst.length > (o.aantal || 8)
+      ? `<button type="button" class="pv-toggle" ${o.meerAttr || 'data-zw-meer'}>${o.alle ? 'Toon minder' : `Toon alle ${lijst.length} zoekwoorden`}</button>` : '';
     return `<div class="ai-tabel-wrap"><table class="zw-tabel"><thead><tr><th>Zoekwoord</th><th class="zw-num">Getoond</th><th class="zw-num">Bezoekers</th><th class="zw-num">Positie</th></tr></thead><tbody>${rijen}</tbody></table></div>${meer}`;
   }
 
