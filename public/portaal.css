@@ -1333,3 +1333,5 @@ textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14
 .pv-vd-p2 { background: var(--p-plan, #3b6fd4); }
 .pv-vd-p3 { background: var(--p-let-op, #c98a1b); }
 .pv-vd-geen { background: #c9ccd9; }
+
+.pv-zwtop { margin-top: 20px; }
