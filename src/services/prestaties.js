@@ -62,6 +62,7 @@ const REGELS = {
   groeiMinToename: 10,
   groeiFactor: 1.2,
   hkMinVertoningen: 20,
+  hk7MinVertoningen: 10,
   maxInzichten: 15
 };
 
@@ -132,7 +133,13 @@ async function getPrestatiesData(klantNaam, periodeKeuze) {
   ]);
   const overzichtRijen = rijenVanPeriode(overzichtAlle, periode);
   if (!overzichtRijen.length) return null;
-  const blogs = rijenVanPeriode(blogsAlle, periode);
+  // De sync bewaart ook een rij per blog voor de laatste 7 dagen. Daarmee tonen we of een stijging al zichtbaar is.
+  const zevenDagen = {};
+  blogsAlle.filter((r) => r.periode_type === '7d' && r.blog_pad).forEach((r) => { zevenDagen[r.blog_pad] = r; });
+  const blogs = rijenVanPeriode(blogsAlle, periode).map((b) => {
+    const z = zevenDagen[b.blog_pad];
+    return z ? { ...b, hk_positie_7d: z.hk_positie, hk_vertoningen_7d: z.hk_vertoningen } : b;
+  });
   // Conversies hebben sinds 30-10-2026 ook een periode. Oude rijen zonder periode tellen als 28 dagen.
   const conversies = rijenVanPeriode(conversiesAlle, periode);
   const conversieTotaal = (totalenAlle || []).find((r) => r.periode_type === periode) || null;
@@ -268,7 +275,11 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
     let hoofdwoordTekst;
     if (!b.hoofdkeyword) hoofdwoordTekst = null;
     else if (hkPos !== null && (num(b.hk_vertoningen) || 0) < REGELS.hkMinVertoningen) hoofdwoordTekst = `Nog te weinig gegevens voor een betrouwbare positie (${num(b.hk_vertoningen) || 0} keer getoond)`;
-    else if (hkPos !== null) hoofdwoordTekst = `${positieLabel(hkPos)} (positie ${nl1(hkPos)})`;
+    else if (hkPos !== null) {
+      hoofdwoordTekst = `${positieLabel(hkPos)} (positie ${nl1(hkPos)})`;
+      const pos7 = num(b.hk_positie_7d);
+      if (pos7 !== null && (num(b.hk_vertoningen_7d) || 0) >= REGELS.hk7MinVertoningen) hoofdwoordTekst += `. Laatste 7 dagen: positie ${nl1(pos7)}`;
+    }
     else if (vertoningen > 0) hoofdwoordTekst = 'Nog niet zichtbaar voor dit zoekwoord';
     else hoofdwoordTekst = 'Nog geen meting';
     return {
