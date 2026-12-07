@@ -1321,3 +1321,15 @@ textarea.ib-veld { font-size: 16px; line-height: 1.5; resize: vertical; min-heig
 .ib-vraag-label { font-size: 15px; font-weight: 600; color: var(--p-tekst); }
 .ib-opt { font-size: 12px; font-weight: 500; color: var(--p-tekst-zacht); margin-left: 6px; }
 textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14px; }
+
+.pv-badge-groeit { background: var(--p-goed-zacht); border-color: transparent; color: var(--p-goed); }
+.pv-vd { display: flex; flex-direction: column; gap: 10px; }
+.pv-vd-balk { display: flex; gap: 3px; height: 10px; border-radius: 99px; overflow: hidden; background: rgba(20, 20, 43, 0.08); }
+.pv-vd-balk i { display: block; min-width: 6px; }
+.pv-vd-legenda { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--p-tekst-zacht, #5a5d78); }
+.pv-vd-legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.pv-vd-legenda i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.pv-vd-p1 { background: var(--p-goed, #1a8a4a); }
+.pv-vd-p2 { background: var(--p-plan, #3b6fd4); }
+.pv-vd-p3 { background: var(--p-let-op, #c98a1b); }
+.pv-vd-geen { background: #c9ccd9; }

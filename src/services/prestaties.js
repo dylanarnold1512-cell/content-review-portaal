@@ -59,6 +59,8 @@ const REGELS = {
   hoofdwoordNietGevondenMinVertoningen: 50,
   hoofdwoordNietGevondenMinDagen: 28,
   kleinAantalVertoningen: 100,
+  groeiMinToename: 10,
+  groeiFactor: 1.2,
   maxInzichten: 15
 };
 
@@ -254,7 +256,11 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
     } else if (clicks > 0) {
       status = { code: 'clicks', label: 'Krijgt bezoekers uit Google' };
     } else if (vertoningen > 0) {
-      status = { code: 'getoond', label: 'Wordt getoond in Google' };
+      const vorigeVertoningen = num(b.vertoningen_vorig) || 0;
+      const groeit = vorigeVertoningen > 0 && vertoningen - vorigeVertoningen >= REGELS.groeiMinToename && vertoningen >= vorigeVertoningen * REGELS.groeiFactor;
+      status = groeit
+        ? { code: 'groeit', label: 'Groeit: wordt vaker getoond' }
+        : { code: 'getoond', label: 'Wordt getoond in Google' };
     } else {
       status = { code: 'nietgetoond', label: 'Nog niet getoond in Google' };
     }
