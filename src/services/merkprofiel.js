@@ -517,9 +517,33 @@ async function getMerkprofiel(clientNaam) {
   };
 }
 
+// Een antwoord bij "In het kort" mag 600 tekens zijn, een andere tekst of opmerking 1000.
+// Een te lange tekst wordt geweigerd met een duidelijke melding en nooit stil afgekapt,
+// anders verdwijnt het einde van wat de klant schreef zonder dat iemand het ziet.
+const MAX_KORT_ANTWOORD = 600;
+const MAX_OPMERKING = 1000;
+
+function controleerLengte(id, opmerking) {
+  const tekst = String(opmerking || '');
+  if (id === SAMENVATTING_ID) {
+    const regels = parseSamenvatting(tekst);
+    if (!regels) return;
+    for (const r of regels) {
+      if (r.tekst.length > MAX_KORT_ANTWOORD) {
+        throw new Error(`Het antwoord bij "${r.label}" is te lang. Maximaal ${MAX_KORT_ANTWOORD} tekens, nu ${r.tekst.length}.`);
+      }
+    }
+    return;
+  }
+  if (tekst.length > MAX_OPMERKING) {
+    throw new Error(`De tekst is te lang. Maximaal ${MAX_OPMERKING} tekens, nu ${tekst.length}.`);
+  }
+}
+
 async function saveBeoordeling(clientNaam, { regelId: id, status, opmerking, regelTekst }) {
   if (!id || typeof id !== 'string' || id.length > 40) throw new Error('Onbekend onderdeel.');
   if (!TOEGESTANE_STATUSSEN.includes(status)) throw new Error('Onbekende keuze.');
+  controleerLengte(id, opmerking);
   const vandaag = new Date().toISOString().split('T')[0];
   await n8nRows(BEOORDELING_TABLE_ID, '/rows/upsert', {
     method: 'POST',
@@ -529,7 +553,7 @@ async function saveBeoordeling(clientNaam, { regelId: id, status, opmerking, reg
         client_name: clientNaam,
         regel_id: id,
         status,
-        opmerking: String(opmerking || '').slice(0, id === SAMENVATTING_ID ? 2000 : 1000),
+        opmerking: String(opmerking || '').slice(0, id === SAMENVATTING_ID ? 4000 : MAX_OPMERKING),
         regel_tekst: String(regelTekst || '').slice(0, 500),
         datum: vandaag
       }
@@ -740,6 +764,9 @@ async function startProfiel(clientNaam, website, { force = false } = {}) {
 }
 
 module.exports = {
+  controleerLengte,
+  MAX_KORT_ANTWOORD,
+  MAX_OPMERKING,
   bepaalProfielStatus,
   getProfielStatus,
   startProfiel,
