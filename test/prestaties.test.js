@@ -235,3 +235,14 @@ test('de contactcijfers krijgen de dagen en het moment van ophalen mee', () => {
   const r = bouwPrestaties({ overzicht, weken: [], blogs: [blog({ blog_pad: '/news/a' })], conversieTotaal: { periode_start: '2026-11-01', periode_eind: '2026-11-28', bijgewerkt: '2026-12-01T06:00:00.000Z' } }, '2026-12-01');
   assert.deepEqual(r.totalen.meting, { start: '2026-11-01', eind: '2026-11-28', bijgewerkt: '2026-12-01T06:00:00.000Z' });
 });
+
+test('status groeit: vaker getoond dan de periode ervoor, nog geen clicks', () => {
+  const r = bouwPrestaties({ overzicht, weken: [], blogs: [
+    blog({ titel: 'groeit', vertoningen: 40, vertoningen_vorig: 20 }),
+    blog({ titel: 'gelijk', vertoningen: 40, vertoningen_vorig: 38 }),
+    blog({ titel: 'klein', vertoningen: 12, vertoningen_vorig: 5 }),
+    blog({ titel: 'klik', vertoningen: 40, vertoningen_vorig: 20, clicks: 1 })
+  ] }, '2026-09-29');
+  const s = Object.fromEntries(r.blogs.map((b) => [b.titel, b.status.code]));
+  assert.deepEqual(s, { groeit: 'groeit', gelijk: 'getoond', klein: 'getoond', klik: 'clicks' });
+});

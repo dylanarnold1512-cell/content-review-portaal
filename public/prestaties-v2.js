@@ -19,7 +19,7 @@ const PV_STAP = 10;
 const PV_INZICHT_ZICHTBAAR = 3;
 const PV_KANSEN_ZICHTBAAR = 4;
 
-const pvState = { zwSort: 'vertoningen', zwAlle: false, insTab: '', periode: '28d', laden: false, sort: 'vertoningen', cluster: '', status: '', q: '', taal: '', toon: PV_STAP, open: {}, insOpen: {}, kaartOpen: { inzichten: true }, data: null };
+const pvState = { zwSort: 'vertoningen', zwAlle: false, insTab: '', periode: '28d', laden: false, sort: 'vertoningen', cluster: '', status: '', q: '', taal: '', toon: PV_STAP, open: {}, insOpen: {}, kaartOpen: { inzichten: true, effecten: true }, data: null };
 
 function pvDelta(nu, vorig) {
   if (vorig === null || vorig === undefined) return '';
@@ -75,6 +75,40 @@ function pvDoorklikDoel(c) {
   return delen.join(' of ') || 'contact';
 }
 
+// Waar staan de hoofdzoekwoorden: verdeling over pagina 1, pagina 2, pagina 3 of verder en nog geen positie.
+// Alleen blogs met een hoofdzoekwoord tellen mee. De vergelijking gebruikt de positie in de periode ervoor.
+function pvPositieGroep(pos) {
+  if (pos === null || pos === undefined) return 'geen';
+  if (pos <= 10) return 'p1';
+  if (pos <= 20) return 'p2';
+  return 'p3';
+}
+function pvPositieVerdeling(blogs) {
+  const nu = { p1: 0, p2: 0, p3: 0, geen: 0 };
+  const vorig = { p1: 0, p2: 0, p3: 0, geen: 0 };
+  let metVorig = 0;
+  (blogs || []).forEach((b) => {
+    if (!b.hoofdwoord) return;
+    nu[pvPositieGroep(b.hkPositie)] += 1;
+    if (b.hkPositieVorig !== null && b.hkPositieVorig !== undefined) { vorig[pvPositieGroep(b.hkPositieVorig)] += 1; metVorig += 1; }
+  });
+  return { nu, vorig, metVorig, totaal: nu.p1 + nu.p2 + nu.p3 + nu.geen };
+}
+function pvVerdelingDelta(v) {
+  if (!v.metVorig) return null;
+  const verschil = v.nu.p1 - v.vorig.p1;
+  if (verschil === 0) return { tekst: 'Gelijk aan de periode ervoor', toon: 'gelijk' };
+  return { tekst: `${Math.abs(verschil)} ${verschil > 0 ? 'meer' : 'minder'} dan de periode ervoor`, toon: verschil > 0 ? 'goed' : 'slecht' };
+}
+const PV_GROEPEN = [['p1', 'Pagina 1'], ['p2', 'Pagina 2'], ['p3', 'Pagina 3 of verder'], ['geen', 'Nog geen positie']];
+function pvVerdelingHtml(v) {
+  const delen = PV_GROEPEN.filter(([k]) => v.nu[k] > 0);
+  const aria = delen.map(([k, naam]) => `${naam}: ${v.nu[k]}`).join(', ');
+  return `<div class="pv-vd" role="img" aria-label="${pvEsc('Hoofdzoekwoorden per pagina in Google. ' + aria)}">`
+    + `<div class="pv-vd-balk">${delen.map(([k]) => `<i class="pv-vd-${k}" style="flex:${v.nu[k]}"></i>`).join('')}</div>`
+    + `<ul class="pv-vd-legenda">${PV_GROEPEN.filter(([k]) => v.nu[k] > 0).map(([k, naam]) => `<li><i class="pv-vd-${k}"></i>${pvEsc(naam)} <b>${v.nu[k]}</b></li>`).join('')}</ul></div>`;
+}
+
 // Welke dagen de contactcijfers beslaan, met de periodekeuze erbij.
 function pvMeetRegel(d) {
   const F = window.PortaalFormat;
@@ -114,6 +148,7 @@ function pvHoofdstukken(d) {
   const t = d.totalen;
   const getoond = t.blogsGetoond || 0;
   const gemeten = t.blogsGemeten || 0;
+  const pvVerdeling = pvPositieVerdeling(d.blogs);
   const paginaEen = d.blogs.filter((b) => b.hkPositie !== null && b.hkPositie !== undefined && b.hkPositie <= 10).length;
   const vorigTekst = (v) => (v === null || v === undefined ? '' : `${F.getal(v)} in de periode ervoor`);
   const euro = (n) => Number(n).toLocaleString('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
@@ -129,7 +164,9 @@ function pvHoofdstukken(d) {
   const grafiek1 = V.vlak(weken.map((w) => ({ label: 'Week van ' + pvDatum(w.start), waarde: w.vertoningen, deels: !w.volledig, nieuw: w.nieuw && w.nieuw.length ? w.nieuw.map((n) => n.t).join(', ') : '' })), { titel: 'Verloop per week', aria: 'Keer getoond per week', id: 'g', eenheid: 'keer getoond' });
   const stapel1 = [
     V.stat({ label: 'Blogs in Google', info: 'Hoeveel van jullie blogs Google al ergens in de zoekresultaten liet zien. Een nieuwe blog heeft meestal een paar weken nodig.', waarde: `${getoond} van ${gemeten}`, tekst: 'Worden al getoond', inhoud: V.balk(gemeten ? (getoond / gemeten) * 100 : 0, `${getoond} van ${gemeten} blogs worden getoond`) }),
-    V.stat({ label: 'Op pagina 1', info: 'Blogs waarvan het hoofdzoekwoord bij de eerste tien resultaten staat. Daar komen de meeste bezoekers vandaan.', waarde: `${paginaEen} ${paginaEen === 1 ? 'blog' : 'blogs'}`, tekst: 'Voor het hoofdzoekwoord', inhoud: V.balk(gemeten ? (paginaEen / gemeten) * 100 : 0, `${paginaEen} van ${gemeten} blogs op pagina 1`) })
+    pvVerdeling.totaal > 0
+      ? V.stat({ label: 'Waar staan de hoofdzoekwoorden', info: 'Voor elke blog kijken we naar het hoofdzoekwoord en op welke pagina van Google dat staat. Pagina 1 zijn de eerste tien resultaten, daar komen de meeste bezoekers vandaan.', waarde: `${pvVerdeling.nu.p1} ${pvVerdeling.nu.p1 === 1 ? 'blog' : 'blogs'}`, tekst: 'Op pagina 1 voor het hoofdzoekwoord', delta: pvVerdelingDelta(pvVerdeling), inhoud: pvVerdelingHtml(pvVerdeling) })
+      : V.stat({ label: 'Op pagina 1', info: 'Blogs waarvan het hoofdzoekwoord bij de eerste tien resultaten staat. Daar komen de meeste bezoekers vandaan.', waarde: `${paginaEen} ${paginaEen === 1 ? 'blog' : 'blogs'}`, tekst: 'Voor het hoofdzoekwoord', inhoud: V.balk(gemeten ? (paginaEen / gemeten) * 100 : 0, `${paginaEen} van ${gemeten} blogs op pagina 1`) })
   ];
   if (!t.verbergHk) {
     stapel1.push(V.stat({ label: 'Positie hoofdzoekwoorden', info: PV_INFO.positie, waarde: t.hkPositieLabel || 'Nog geen meting', delta: hkVerschil, inhoud: V.positieMeter(t.hkPositie) }));
@@ -227,7 +264,7 @@ function pvHoofdstukken(d) {
       <details class="p-kaart pv-uitleg"><summary>Hoe lees ik dit?</summary><div class="p-kaart-inhoud">
         <p><b>Getoond</b> betekent dat een blog in de zoekresultaten van Google stond. Dat gebeurt vaak eerder dan dat iemand doorklikt.</p>
         <p><b>Positie</b> laten we in pagina’s zien. Pagina 1 zijn de eerste tien resultaten, en daar komen de meeste bezoekers vandaan. Een lagere positie is beter.</p>
-        <p>Een nieuwe blog heeft meestal een paar weken nodig voordat Google hem oppakt. Cijfers uit Google lopen bovendien 2 tot 3 dagen achter.</p></div></details>`
+        <p>Een nieuwe blog heeft meestal een paar weken nodig voordat Google hem oppakt. Na ongeveer 2 tot 3 maanden verschijnen de eerste posities en daarna volgen de bezoekers. Blogs die vaker worden getoond dan in de periode ervoor krijgen het label Groeit. Cijfers uit Google lopen bovendien 2 tot 3 dagen achter.</p></div></details>`
   });
   return lijst.map((h, i) => V.hoofdstuk({ nr: i + 1, titel: h.titel, lead: h.lead, inhoud: h.inhoud })).join('');
 }
@@ -363,6 +400,7 @@ function pvBlogRegel(b0, idx) {
 
 const PV_STATUSSEN = [
   ['clicks', 'Krijgt bezoekers'],
+  ['groeit', 'Groeit'],
   ['getoond', 'Wordt getoond'],
   ['nietgetoond', 'Nog niet getoond'],
   ['nieuw', 'Nieuw']
@@ -379,7 +417,7 @@ function pvGefilterd() {
   if (pvState.taal && pvState.sort === 'vertoningen') lijst.sort((a, c) => ((pvTaalCijfers(c.b) || {}).vertoningen || 0) - ((pvTaalCijfers(a.b) || {}).vertoningen || 0));
   if (pvState.sort === 'nieuwste') lijst.sort((a, c) => (c.b.publicatiedatum || '').localeCompare(a.b.publicatiedatum || ''));
   else if (pvState.sort === 'aandacht') {
-    const rang = { nietgetoond: 0, getoond: 1, nieuw: 2, clicks: 3 };
+    const rang = { nietgetoond: 0, getoond: 1, groeit: 2, nieuw: 3, clicks: 4 };
     lijst.sort((a, c) => (rang[a.b.status.code] - rang[c.b.status.code]) || (c.b.leeftijdDagen || 0) - (a.b.leeftijdDagen || 0));
   }
   return lijst;
