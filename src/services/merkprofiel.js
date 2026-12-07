@@ -11,6 +11,7 @@
 
 const crypto = require('crypto');
 const kennisdocument = require('./kennisdocument');
+const feedbackGeheugen = require('./feedbackGeheugen');
 
 const N8N_BASE_URL = (process.env.N8N_BASE_URL || 'https://n8n.advertisr.nl').replace(/\/+$/, '');
 const PROFIEL_TABLE_ID = process.env.N8N_KLANTPROFIEL_TABLE_ID || 'ZG3rObbabNWtoI28';
@@ -672,8 +673,11 @@ async function syncKennisdocument(clientNaam) {
   } catch (err) {
     // Lukt het lezen niet, bouw dan zonder extra regels in plaats van de sync te laten falen.
   }
-  const tekst = bouwKennisdocument(secties, beoordelingen, extraRegels);
   const huidig = await kennisdocument.getKennisdocument(clientNaam);
+  // Het adviesblok met feedback van de klant blijft staan als het Kennisdocument opnieuw wordt opgebouwd.
+  const basis = bouwKennisdocument(secties, beoordelingen, extraRegels);
+  const feedbackPunten = feedbackGeheugen.haalPunten(huidig.tekst);
+  const tekst = feedbackPunten.length ? feedbackGeheugen.zetBlok(basis, feedbackPunten) : basis;
   const backup = await bewaarBackup(clientNaam, huidig);
   const result = await kennisdocument.saveKennisdocument(clientNaam, tekst, SYNC_BRON);
   return { ...result, backup };

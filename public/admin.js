@@ -277,6 +277,7 @@ const MODULES = [
   { veld: 'ideaEnrichmentEnabled', naam: 'Ideeën aandragen', kort: 'Ideeën', tip: 'De klant krijgt de knop Idee aandragen. Ideeën worden automatisch aangevuld en komen eerst bij jou ter goedkeuring.' },
   { veld: 'merkprofiel', naam: 'Merkprofiel', kort: 'Merkprofiel', tip: 'Toont het tabblad Merkprofiel. De klant ziet hoe wij het bedrijf hebben vastgesteld en kan feiten bevestigen, aanpassen of uitsluiten. Het tabblad verschijnt alleen als er een vastgesteld profiel is.' },
   { veld: 'merkprofielNaarKennisdocument', naam: 'Merkprofiel naar blogs', kort: '', tip: 'Reacties van de klant op het merkprofiel schrijven het Kennisdocument opnieuw, waar de blogs op schrijven. Let op: dit overschrijft het huidige Kennisdocument. Zet dit pas aan bij de overstap naar het profiel.' },
+  { veld: 'feedbackOnthouden', naam: 'Feedback onthouden', kort: '', tip: 'Feedback die de klant bij het afwijzen van een blog schrijft, komt letterlijk als advies onderaan het Kennisdocument (maximaal vijf punten). De schrijver houdt er rekening mee als het past bij het onderwerp. Feiten blijven in het Kennisdocument zelf.' },
   { veld: 'aiZichtbaarheid', naam: 'AI zichtbaarheid', kort: 'AI', tip: 'Toont het tabblad AI zichtbaarheid. De klant ziet hoe vaak ChatGPT en Gemini het eigen merk noemen. Concurrenten en bronnen van anderen blijven alleen hier zichtbaar. Zet aan zodra er minstens twee volledige weken meting zijn.' }
 ];
 
@@ -293,7 +294,7 @@ function productLabel(c) {
 function heeftPagr(c) {
   return ['Pagr.', 'Beide'].includes(c.producten) || Boolean(c.internAutomatisering);
 }
-const BLOG_MODULES = ['reviewEnabled', 'performanceEnabled', 'ideaEnrichmentEnabled', 'merkprofielNaarKennisdocument'];
+const BLOG_MODULES = ['reviewEnabled', 'performanceEnabled', 'ideaEnrichmentEnabled', 'merkprofielNaarKennisdocument', 'feedbackOnthouden'];
 
 function statusVanKlant(c) {
   if (c.klantstatusIngesteld === false) return { tekst: 'Status kiezen', klasse: 'p-pil-let-op' };

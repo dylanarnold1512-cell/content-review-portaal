@@ -4,6 +4,7 @@ const notionService = require('../services/notion');
 const workflowGegevensService = require('../services/workflowGegevens');
 const settingsService = require('../services/settings');
 const kennisdocumentService = require('../services/kennisdocument');
+const feedbackGeheugen = require('../services/feedbackGeheugen');
 const klantvragenService = require('../services/klantvragen');
 const merkprofielService = require('../services/merkprofiel');
 const prestatiesService = require('../services/prestaties');
@@ -304,7 +305,20 @@ router.post('/:clientId/items/:pageId/reject', requireLogin, async (req, res) =>
     if (!feedback) {
       return res.status(400).json({ error: 'Feedback is verplicht bij afwijzen.' });
     }
+    // Feedbackgeheugen: de titel is alleen voor de leesbaarheid, dus zonder titel gaat het gewoon door.
+    let titel = '';
+    if (settings.feedbackOnthouden) {
+      try { titel = (await notionService.getItemDetail(req.params.clientId, req.params.pageId)).titel || ''; } catch (err) { /* titel is niet nodig */ }
+    }
     await notionService.rejectItem(req.params.clientId, req.params.pageId, feedback);
+    // Een fout bij het onthouden mag het afwijzen nooit laten mislukken.
+    if (settings.feedbackOnthouden) {
+      try {
+        await feedbackGeheugen.onthoudFeedback(config.naam, { titel, feedback });
+      } catch (err) {
+        console.error(`Feedback onthouden mislukt voor ${config.naam}:`, err.message);
+      }
+    }
     res.json({ ok: true });
   } catch (err) {
     res.status(500).json({ error: err.message });

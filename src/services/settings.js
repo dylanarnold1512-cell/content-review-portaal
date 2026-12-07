@@ -21,7 +21,8 @@ const PROPERTY_BY_FIELD = {
   merkprofielNaarKennisdocument: 'Merkprofiel naar Kennisdocument',
   aiZichtbaarheid: 'AI zichtbaarheid ingeschakeld',
   paginameting: 'Paginameting',
-  internAutomatisering: 'Automatisering intern'
+  internAutomatisering: 'Automatisering intern',
+  feedbackOnthouden: 'Feedback onthouden'
 };
 
 // Producten per klant (Pagr. stap 4). Leeg of onbekend telt als Blogr., zodat bestaande klanten niets merken.
@@ -93,6 +94,7 @@ async function fetchAllFromNotion() {
         paginasPerMaand: typeof props["Pagina's per maand"]?.number === 'number' ? props["Pagina's per maand"].number : null,
         paginameting: Boolean(props['Paginameting']?.checkbox),
         internAutomatisering: Boolean(props['Automatisering intern']?.checkbox),
+        feedbackOnthouden: Boolean(props['Feedback onthouden']?.checkbox),
         searchConsoleSite: (props['Search Console site']?.rich_text || []).map((t) => t.plain_text).join('').trim(),
         laatsteLogin: props['Laatste login']?.date?.start || '',
         productenIngesteld: PRODUCT_WAARDEN.includes(props['Producten']?.select?.name),
@@ -136,6 +138,7 @@ async function getClientSettings(clientId, fallback = {}) {
         paginasPerMaand: settings.paginasPerMaand,
         paginameting: settings.paginameting,
         internAutomatisering: settings.internAutomatisering,
+        feedbackOnthouden: settings.feedbackOnthouden,
         searchConsoleSite: settings.searchConsoleSite,
         producten: settings.productenIngesteld ? settings.producten : normaliseerProducten(fallback.producten),
         ...productVlaggen(settings.productenIngesteld ? settings.producten : fallback.producten)
@@ -155,6 +158,7 @@ async function getClientSettings(clientId, fallback = {}) {
     paginasPerMaand: typeof fallback.paginasPerMaand === 'number' ? fallback.paginasPerMaand : null,
     paginameting: Boolean(fallback.paginameting),
     internAutomatisering: Boolean(fallback.internAutomatisering),
+    feedbackOnthouden: Boolean(fallback.feedbackOnthouden),
     searchConsoleSite: '',
     producten: normaliseerProducten(fallback.producten),
     ...productVlaggen(fallback.producten)
@@ -182,6 +186,7 @@ async function listAllSettings(clientsConfig) {
       paginasPerMaand: settings ? settings.paginasPerMaand : null,
       paginameting: settings ? settings.paginameting : false,
       internAutomatisering: settings ? settings.internAutomatisering : false,
+      feedbackOnthouden: settings ? settings.feedbackOnthouden : Boolean(c.feedbackOnthouden),
       searchConsoleSite: settings ? settings.searchConsoleSite : '',
       laatsteLogin: settings ? settings.laatsteLogin : '',
       producten: settings && settings.productenIngesteld ? settings.producten : normaliseerProducten(c.producten),
