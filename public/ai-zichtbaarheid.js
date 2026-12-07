@@ -158,9 +158,18 @@
       stuk(String(n.geciteerd), 'overzichten met jullie website als bron') + '</div>';
     let vergelijk = '';
     if (v && v.metOverzicht) vergelijk = `<p class="ai-voet">Vorige meting (${esc(v.label)}): ${v.metOverzicht} overzichten, jullie merk stond in ${v.genoemd}.</p>`;
-    const lijst = data.vragen.filter((x) => x.genoemd || x.geciteerd).slice(0, 8);
+    // Alle zoekopdrachten, ook die zonder AI overzicht. Vragen met vermelding staan bovenaan, de rest rustiger eronder.
+    const lijst = data.vragen || [];
+    const bronLink = (x) => (x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>` : '<span class="ai-nvt">geen</span>');
+    const rij = (x) => {
+      const vermeld = x.genoemd || x.geciteerd;
+      const rest = x.overzicht
+        ? `<td class="ai-kol">${x.genoemd ? stip({ genoemd: 1, metingen: 1 }) : '<span class="ai-nvt">nee</span>'}</td><td class="ai-kol-bron">${bronLink(x)}</td>`
+        : '<td class="ai-kol ai-nvt" colspan="2">Google toonde geen AI overzicht</td>';
+      return `<tr class="${vermeld ? '' : 'ai-rij-zwak'}"><td>${esc(x.vraag)}</td>${rest}</tr>`;
+    };
     const tabel = lijst.length
-      ? `<div class="ai-tabel-wrap"><table class="ai-tabel"><thead><tr><th>Zoekopdracht waar Google jullie noemt</th><th class="ai-kol">Merk genoemd</th><th class="ai-kol-bron">Website als bron</th></tr></thead><tbody>${lijst.map((x) => `<tr><td>${esc(x.vraag)}</td><td class="ai-kol">${x.genoemd ? stip({ genoemd: 1, metingen: 1 }) : '<span class="ai-nvt">nee</span>'}</td><td class="ai-kol-bron">${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 48))}</a>` : '<span class="ai-nvt">geen</span>'}</td></tr>`).join('')}</tbody></table></div>`
+      ? `<div class="ai-tabel-wrap"><table class="ai-tabel"><thead><tr><th>Zoekopdracht aan Google</th><th class="ai-kol">Merk genoemd</th><th class="ai-kol-bron">Website als bron</th></tr></thead><tbody>${lijst.map(rij).join('')}</tbody></table></div>`
       : '';
     const uitleg = `Google toont niet bij elke zoekopdracht een AI overzicht. Daarom tellen we apart: bij hoeveel zoekopdrachten er een overzicht staat, en of jullie daarin voorkomen. ${esc(data.week.label)}.`;
     return U().kaart({ titel: 'Google AI Overviews', uitleg, inhoud: tegels + vergelijk + tabel });

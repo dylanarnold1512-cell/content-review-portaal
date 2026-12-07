@@ -680,13 +680,15 @@ function bouwGoogle(prompts, metingen) {
   const trend = weken.slice(-8).map((w) => ({ weekStart: w, label: weekLabel(w), ...cijfers(perWeek.get(w)) }));
   const laatste = weken[weken.length - 1];
   const naam = new Map((prompts || []).map((p) => [p.prompt_id, p]));
+  // Alle gemeten zoekopdrachten van de laatste week, ook die zonder AI overzicht. Eerst de vragen waarbij
+  // het merk of de website voorkomt, dan de vragen met overzicht zonder vermelding, dan die zonder overzicht.
   const vragen = [...perWeek.get(laatste).values()]
-    .filter((r) => waar(r.overzicht_getoond))
     .map((r) => {
       const pr = naam.get(r.prompt_id) || {};
-      return { id: r.prompt_id, vraag: pr.prompt || '', onderwerp: pr.cluster || '', genoemd: waar(r.genoemd), geciteerd: waar(r.geciteerd), url: schoneUrl(String(r.geciteerde_urls || '').split('\n').map((u) => u.trim()).find((u) => /^https?:\/\//i.test(u)) || '') };
+      const overzicht = waar(r.overzicht_getoond);
+      return { id: r.prompt_id, vraag: pr.prompt || '', onderwerp: pr.cluster || '', overzicht, genoemd: overzicht && waar(r.genoemd), geciteerd: overzicht && waar(r.geciteerd), url: overzicht ? schoneUrl(String(r.geciteerde_urls || '').split('\n').map((u) => u.trim()).find((u) => /^https?:\/\//i.test(u)) || '') : '' };
     })
-    .sort((a, b) => (Number(b.genoemd) - Number(a.genoemd)) || (Number(b.geciteerd) - Number(a.geciteerd)) || String(a.vraag).localeCompare(String(b.vraag), 'nl'));
+    .sort((a, b) => (Number(b.genoemd) - Number(a.genoemd)) || (Number(b.geciteerd) - Number(a.geciteerd)) || (Number(b.overzicht) - Number(a.overzicht)) || String(a.vraag).localeCompare(String(b.vraag), 'nl'));
   const vorige = trend.length > 1 ? trend[trend.length - 2] : null;
   return { status: 'ok', week: { start: laatste, label: weekLabel(laatste) }, nu: trend[trend.length - 1], vorige, trend, vragen };
 }
