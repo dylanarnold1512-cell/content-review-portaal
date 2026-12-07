@@ -100,7 +100,7 @@ function pvVerdelingDelta(v) {
   if (verschil === 0) return { tekst: 'Gelijk aan de periode ervoor', toon: 'gelijk' };
   return { tekst: `${Math.abs(verschil)} ${verschil > 0 ? 'meer' : 'minder'} dan de periode ervoor`, toon: verschil > 0 ? 'goed' : 'slecht' };
 }
-const PV_GROEPEN = [['p1', 'Pagina 1'], ['p2', 'Pagina 2'], ['p3', 'Pagina 3 of verder'], ['geen', 'Nog geen positie']];
+const PV_GROEPEN = [['p1', 'Pagina 1'], ['p2', 'Pagina 2'], ['p3', 'Pagina 3 of verder'], ['geen', 'Nog niet gevonden']];
 function pvVerdelingHtml(v) {
   const delen = PV_GROEPEN.filter(([k]) => v.nu[k] > 0);
   const aria = delen.map(([k, naam]) => `${naam}: ${v.nu[k]}`).join(', ');
@@ -160,7 +160,7 @@ function pvHoofdstukken(d) {
     ? null
     : Math.abs(t.hkPositieVerbetering) < 0.5
       ? { tekst: 'Vrijwel gelijk', toon: 'gelijk' }
-      : { tekst: F.decimaal(Math.abs(t.hkPositieVerbetering), 1) + (t.hkPositieVerbetering > 0 ? ' plaatsen omhoog' : ' plaatsen omlaag'), toon: t.hkPositieVerbetering > 0 ? 'goed' : 'slecht' };
+      : { tekst: F.decimaal(Math.abs(t.hkPositieVerbetering), 1) + (t.hkPositieVerbetering > 0 ? ' plaatsen omhoog' : ' plaatsen omlaag'), toon: t.hkPositieVerbetering > 0 ? 'goed' : (pvVerdeling.metVorig && pvVerdeling.nu.p1 >= pvVerdeling.vorig.p1 ? 'gelijk' : 'slecht') };
   const grafiek1 = V.vlak(weken.map((w) => ({ label: 'Week van ' + pvDatum(w.start), waarde: w.vertoningen, deels: !w.volledig, nieuw: w.nieuw && w.nieuw.length ? w.nieuw.map((n) => n.t).join(', ') : '' })), { titel: 'Verloop per week', aria: 'Keer getoond per week', id: 'g', eenheid: 'keer getoond' });
   const stapel1 = [
     V.stat({ label: 'Blogs in Google', info: 'Hoeveel van jullie blogs Google al ergens in de zoekresultaten liet zien. Een nieuwe blog heeft meestal een paar weken nodig.', waarde: `${getoond} van ${gemeten}`, tekst: 'Worden al getoond', inhoud: V.balk(gemeten ? (getoond / gemeten) * 100 : 0, `${getoond} van ${gemeten} blogs worden getoond`) }),
@@ -169,7 +169,7 @@ function pvHoofdstukken(d) {
       : V.stat({ label: 'Op pagina 1', info: 'Blogs waarvan het hoofdzoekwoord bij de eerste tien resultaten staat. Daar komen de meeste bezoekers vandaan.', waarde: `${paginaEen} ${paginaEen === 1 ? 'blog' : 'blogs'}`, tekst: 'Voor het hoofdzoekwoord', inhoud: V.balk(gemeten ? (paginaEen / gemeten) * 100 : 0, `${paginaEen} van ${gemeten} blogs op pagina 1`) })
   ];
   if (!t.verbergHk) {
-    stapel1.push(V.stat({ label: 'Positie hoofdzoekwoorden', info: PV_INFO.positie, waarde: t.hkPositieLabel || 'Nog geen meting', delta: hkVerschil, inhoud: V.positieMeter(t.hkPositie) }));
+    stapel1.push(V.stat({ label: 'Positie hoofdzoekwoorden', info: PV_INFO.positie, waarde: t.hkPositieLabel || 'Nog geen meting', delta: hkVerschil, tekst: 'Gemiddelde van alle hoofdzoekwoorden. Blogs die vaak getoond worden tellen zwaarder mee.', inhoud: V.positieMeter(t.hkPositie) }));
   }
   lijst.push({
     titel: 'Jullie worden gevonden',
