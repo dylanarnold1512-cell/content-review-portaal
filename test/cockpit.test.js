@@ -24,8 +24,18 @@ test('een blog op Fout is rood en noemt de titel', () => {
 test('In generatie is pas vastgelopen na 6 uur', () => {
   const kort = signalen([blog('In generatie', '2026-10-28', { laatstGewijzigd: '2026-10-27T09:00:00Z' }), blog('Gepubliceerd', '2026-10-20')]);
   assert.ok(!kort.some((x) => /hangt/.test(x.tekst)));
-  const lang = signalen([blog('In generatie', '2026-10-27', { laatstGewijzigd: '2026-10-26T20:00:00Z' }), blog('Gepubliceerd', '2026-10-20')]);
+  const lang = signalen([blog('In generatie', '2026-10-27', { laatstGewijzigd: '2026-10-27T04:00:00Z' }), blog('Gepubliceerd', '2026-10-20')]);
   assert.ok(lang.some((x) => x.niveau === 'rood' && /hangt/.test(x.tekst)));
+});
+
+test('In generatie met de datum van vandaag en vandaag niet aangeraakt wacht nog op de generatie', () => {
+  const s = signalen([blog('In generatie', '2026-10-27', { laatstGewijzigd: '2026-09-27T08:00:00Z' }), blog('Gepubliceerd', '2026-10-20')]);
+  assert.ok(!s.some((x) => /hangt|hangen/.test(x.tekst)));
+});
+
+test('In generatie met een datum die voorbij is en niet aangeraakt blijft rood', () => {
+  const s = signalen([blog('In generatie', '2026-10-20', { laatstGewijzigd: '2026-10-09T07:57:00Z' }), blog('Gepubliceerd', '2026-10-19')]);
+  assert.ok(s.some((x) => x.niveau === 'rood' && /hangt/.test(x.tekst)));
 });
 
 test('In generatie met een publicatiedatum in de toekomst is een wachtrij, geen storing', () => {
