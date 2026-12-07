@@ -43,3 +43,29 @@ test('verwijderen stuurt de juiste actie en weigert een ongeldig bestandsnummer'
     assert.equal(aanroepen[1].body.actie, 'opschonen');
   } finally { global.fetch = orig; }
 });
+
+test('voorbeeld ophalen: ongeldig nummer, antwoord van n8n en onverwacht bestandstype', async () => {
+  const { haalAfbeelding } = require('../src/services/beeldbank');
+  assert.equal((await haalAfbeelding('Test', '../x')).ok, false);
+  const orig = global.fetch;
+  const aanroepen = [];
+  const maak = (status, mime, bytes) => async (url, opties) => {
+    aanroepen.push({ url, body: JSON.parse(opties.body) });
+    return { ok: status === 200, status, headers: { get: () => mime }, arrayBuffer: async () => new Uint8Array(bytes).buffer };
+  };
+  try {
+    global.fetch = maak(200, 'image/webp', 10);
+    const goed = await haalAfbeelding('Hostel Roots', '1AbCdEfGhIjKlMn');
+    assert.equal(goed.ok, true);
+    assert.equal(goed.mime, 'image/webp');
+    assert.equal(goed.buffer.length, 10);
+    assert.equal(aanroepen[0].body.clientName, 'Hostel Roots');
+    assert.equal(aanroepen[0].body.driveFileId, '1AbCdEfGhIjKlMn');
+    global.fetch = maak(404, 'application/json', 5);
+    assert.equal((await haalAfbeelding('Hostel Roots', '1AbCdEfGhIjKlMn')).status, 404);
+    global.fetch = maak(200, 'text/html', 10);
+    assert.equal((await haalAfbeelding('Hostel Roots', '1AbCdEfGhIjKlMn')).ok, false);
+  } finally {
+    global.fetch = orig;
+  }
+});

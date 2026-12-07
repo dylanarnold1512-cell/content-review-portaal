@@ -125,7 +125,7 @@
       lijst.innerHTML = '<tr><td colspan="4" class="kd-leeg">Er staan nog geen afbeeldingen in de beeldbank.</td></tr>';
       return;
     }
-    lijst.innerHTML = afbeeldingen.map((a) => '<tr><td>' + esc(a.map) + '</td><td>' + esc(a.bestandsnaam) + '</td><td>' + esc(a.alt) + '</td><td class="bb-acties">'
+    lijst.innerHTML = afbeeldingen.map((a) => '<tr><td>' + esc(a.map) + '</td><td>' + (a.driveFileId ? '<span class="bb-bestand" tabindex="0" data-bb-voorbeeld="' + esc(a.driveFileId) + '">' + esc(a.bestandsnaam) + '</span>' : esc(a.bestandsnaam)) + '</td><td>' + esc(a.alt) + '</td><td class="bb-acties">'
       + (a.driveFileId ? '<button type="button" class="mp-link bb-verwijder" data-bb-verwijder="' + esc(a.driveFileId) + '">Verwijderen</button>' : '')
       + '</td></tr>').join('');
   }
@@ -158,6 +158,40 @@
     }
   }
 
+  // Voorbeeld bij hoveren (of tikken op een telefoon): een zwevend venster met de afbeelding. De afbeelding
+  // wordt pas opgehaald als iemand erop wijst en blijft daarna in de cache van de browser.
+  let voorbeeld = null;
+  function voorbeeldBox() {
+    if (voorbeeld) return voorbeeld;
+    voorbeeld = document.createElement('div');
+    voorbeeld.className = 'bb-voorbeeld hidden';
+    voorbeeld.innerHTML = '<img alt="" /><div class="bb-voorbeeld-tekst"></div>';
+    document.body.appendChild(voorbeeld);
+    return voorbeeld;
+  }
+  function toonVoorbeeld(doel) {
+    const id = doel && doel.dataset.bbVoorbeeld;
+    if (!id) return;
+    const box = voorbeeldBox();
+    const img = box.querySelector('img');
+    const tekst = box.querySelector('.bb-voorbeeld-tekst');
+    const a = huidigeLijst.find((x) => x.driveFileId === id) || {};
+    tekst.textContent = 'Laden...';
+    img.onload = () => { tekst.textContent = a.alt || ''; };
+    img.onerror = () => { tekst.textContent = 'Geen voorbeeld beschikbaar.'; img.removeAttribute('src'); };
+    img.alt = a.alt || a.bestandsnaam || '';
+    img.src = '/api/' + encodeURIComponent(clientId) + '/beeldbank/afbeelding/' + encodeURIComponent(id);
+    box.classList.remove('hidden');
+    const r = doel.getBoundingClientRect();
+    const breedte = 340;
+    const links = Math.max(8, Math.min(window.innerWidth - breedte - 8, r.left));
+    let boven = r.bottom + 8;
+    if (boven + 320 > window.innerHeight) boven = Math.max(8, r.top - 328);
+    box.style.left = links + 'px';
+    box.style.top = boven + 'px';
+  }
+  function verbergVoorbeeld() { if (voorbeeld) voorbeeld.classList.add('hidden'); }
+
   async function laadLijst() {
     try {
       const data = await apiBb('/' + clientId + '/beeldbank');
@@ -183,8 +217,15 @@
       tabel.dataset.gekoppeld = '1';
       tabel.addEventListener('click', (e) => {
         const knop = e.target.closest('[data-bb-verwijder]');
-        if (knop) verwijder(knop);
+        if (knop) { verwijder(knop); return; }
+        const bestand = e.target.closest('[data-bb-voorbeeld]');
+        if (bestand) toonVoorbeeld(bestand);
       });
+      tabel.addEventListener('mouseover', (e) => { const b = e.target.closest('[data-bb-voorbeeld]'); if (b) toonVoorbeeld(b); });
+      tabel.addEventListener('mouseout', (e) => { if (e.target.closest('[data-bb-voorbeeld]')) verbergVoorbeeld(); });
+      tabel.addEventListener('focusin', (e) => { const b = e.target.closest('[data-bb-voorbeeld]'); if (b) toonVoorbeeld(b); });
+      tabel.addEventListener('focusout', verbergVoorbeeld);
+      document.addEventListener('click', (e) => { if (!e.target.closest('[data-bb-voorbeeld]')) verbergVoorbeeld(); });
     }
     const invoer = el('bbBestand');
     if (invoer && !invoer.dataset.gekoppeld) {

@@ -8,6 +8,8 @@ const N8N_BASE_URL = (process.env.N8N_BASE_URL || 'https://n8n.advertisr.nl').re
 const TABLE_ID = process.env.N8N_BEELDBANK_TABLE_ID || 'sAkIrfiuFopOFoxw';
 const WEBHOOK_URL = process.env.N8N_BEELDBANK_WEBHOOK_URL || `${N8N_BASE_URL}/webhook/beeldbank-upload`;
 const VERWIJDER_URL = process.env.N8N_BEELDBANK_VERWIJDER_URL || `${N8N_BASE_URL}/webhook/beeldbank-verwijder`;
+const VOORBEELD_URL = process.env.N8N_BEELDBANK_VOORBEELD_URL || `${N8N_BASE_URL}/webhook/beeldbank-voorbeeld`;
+const MAX_VOORBEELD_BYTES = 8000000;
 const TOEGESTANE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BASE64 = 6000000;
 
@@ -108,6 +110,23 @@ async function stuurVerwijdering(klantNaam, actie, driveFileId) {
   return antwoord;
 }
 
+// Haalt de afbeelding van een bestand uit de beeldbank op, zodat het portaal een voorbeeld kan tonen.
+// n8n controleert zelf dat het bestand bij deze klant hoort. Geeft { ok, buffer, mime } of { ok: false, status }.
+async function haalAfbeelding(klantNaam, driveFileId) {
+  const id = String(driveFileId || '').trim();
+  if (!/^[A-Za-z0-9_-]{10,80}$/.test(id)) return { ok: false, status: 400 };
+  const token = process.env.N8N_BEELDBANK_TOKEN;
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers['X-Beeldbank-Token'] = token;
+  const res = await fetch(VOORBEELD_URL, { method: 'POST', headers, body: JSON.stringify({ clientName: klantNaam, driveFileId: id }) });
+  if (!res.ok) return { ok: false, status: res.status === 404 ? 404 : 502 };
+  const mime = String(res.headers && res.headers.get ? res.headers.get('content-type') || '' : '').split(';')[0].trim().toLowerCase();
+  if (!TOEGESTANE_TYPES.includes(mime)) return { ok: false, status: 502 };
+  const buffer = Buffer.from(await res.arrayBuffer());
+  if (!buffer.length || buffer.length > MAX_VOORBEELD_BYTES) return { ok: false, status: 502 };
+  return { ok: true, buffer, mime };
+}
+
 function verwijderAfbeelding(klantNaam, driveFileId) {
   if (!/^[A-Za-z0-9_-]{10,80}$/.test(String(driveFileId || '').trim())) return Promise.resolve({ status: 'fout', melding: 'Deze afbeelding kan niet verwijderd worden.' });
   return stuurVerwijdering(klantNaam, 'verwijder', driveFileId);
@@ -117,4 +136,4 @@ function ruimOp(klantNaam) {
   return stuurVerwijdering(klantNaam, 'opschonen', '');
 }
 
-module.exports = { beeldbankAan, lijstAfbeeldingen, stuurAfbeelding, verwijderAfbeelding, ruimOp, TOEGESTANE_TYPES, MAX_BASE64 };
+module.exports = { beeldbankAan, lijstAfbeeldingen, stuurAfbeelding, haalAfbeelding, verwijderAfbeelding, ruimOp, TOEGESTANE_TYPES, MAX_BASE64 };
