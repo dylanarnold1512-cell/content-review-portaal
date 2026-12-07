@@ -258,3 +258,12 @@ test('hoofdzoekwoord met weinig vertoningen krijgt geen positie maar een uitleg'
   assert.doesNotMatch(weinig.hoofdwoordTekst, /35/);
   assert.match(genoeg.hoofdwoordTekst, /Pagina 1/);
 });
+
+test('hoofdzoekwoord toont ook de positie van de laatste 7 dagen als die genoeg vertoningen heeft', () => {
+  const r = bouwPrestaties({ overzicht, weken: [], blogs: [
+    blog({ titel: 'Stijgt', hoofdkeyword: 'woord', vertoningen: 80, hk_positie: 35, hk_vertoningen: 60, hk_positie_7d: 3.2, hk_vertoningen_7d: 25 }),
+    blog({ titel: 'Weinig7', hoofdkeyword: 'woord', vertoningen: 80, hk_positie: 35, hk_vertoningen: 60, hk_positie_7d: 2, hk_vertoningen_7d: 3 })
+  ] }, '2026-09-29');
+  assert.match(r.blogs.find((b) => b.titel === 'Stijgt').hoofdwoordTekst, /Laatste 7 dagen: positie 3,2/);
+  assert.doesNotMatch(r.blogs.find((b) => b.titel === 'Weinig7').hoofdwoordTekst, /7 dagen/);
+});
