@@ -618,6 +618,7 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
   return {
     periode: { start: o.periode_start || null, eind: periodeEind },
     periodeType,
+    klantNaam: klantNaam || '',
     periodeOpties: Object.keys(PERIODES).map((k) => ({ code: k, label: PERIODES[k].label })),
     kansenPeriode: kansenUitTabel.length ? { start: kansenUitTabel[0].periode_start || null, eind: kansenUitTabel[0].periode_eind || null } : null,
     laatstBijgewerkt: o.bijgewerkt || null,

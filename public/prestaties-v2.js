@@ -19,7 +19,7 @@ const PV_STAP = 10;
 const PV_INZICHT_ZICHTBAAR = 3;
 const PV_KANSEN_ZICHTBAAR = 4;
 
-const pvState = { zwSort: 'vertoningen', zwAlle: false, insTab: '', periode: '28d', laden: false, sort: 'vertoningen', cluster: '', status: '', q: '', taal: '', toon: PV_STAP, open: {}, insOpen: {}, kaartOpen: { inzichten: true, effecten: true }, data: null };
+const pvState = { zwSort: 'vertoningen', zwAlle: false, zwTopAlle: false, insTab: '', periode: '28d', laden: false, sort: 'vertoningen', cluster: '', status: '', q: '', taal: '', toon: PV_STAP, open: {}, insOpen: {}, kaartOpen: { inzichten: true, effecten: true }, data: null };
 
 function pvDelta(nu, vorig) {
   if (vorig === null || vorig === undefined) return '';
@@ -362,7 +362,7 @@ function pvBlogRegel(b0, idx) {
     gedragRegels.push(`De klikken uit Google zijn ongeveer ${Math.round(b.clicks * b.cpc).toLocaleString('nl-NL', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })} waard aan advertentiekosten`);
   }
   const kw = b.zoekwoorden.length
-    ? `<table class="pv-kw"><thead><tr><th>Zoekwoord</th><th>Getoond</th><th>Clicks</th><th>Positie</th></tr></thead><tbody>${b.zoekwoorden.map((z) => `
+    ? `<table class="pv-kw"><thead><tr><th>Zoekwoord</th><th>Getoond</th><th>Clicks</th><th>Positie</th></tr></thead><tbody>${b.zoekwoorden.slice(0, 5).map((z) => `
         <tr><td>${pvEsc(z.q)}</td><td>${pvNl(z.i)}</td><td>${pvNl(z.c)}</td><td>${pvEsc(z.label || '')}</td></tr>`).join('')}</tbody></table>`
     : '<div class="pv-muted">Nog geen zoekwoorden gemeten.</div>';
   const talen = !pvState.taal && b.talen && b.talen.length
@@ -523,6 +523,7 @@ function renderPrestatiesV2(d) {
     }
     const zwSort = e.target.closest('[data-pv-zwsort]');
     if (zwSort) { pvState.zwSort = zwSort.getAttribute('data-pv-zwsort'); pvTekenZoekwoorden(); return; }
+    if (e.target.closest('[data-zwtop-meer]')) { pvState.zwTopAlle = !pvState.zwTopAlle; pvTekenZwTop(); return; }
     if (e.target.closest('[data-zw-meer]')) { pvState.zwAlle = !pvState.zwAlle; pvTekenZoekwoorden(); return; }
     const kaartKnop = e.target.closest('[data-pv-kaart]');
     if (kaartKnop) {
@@ -639,12 +640,24 @@ function pvTekenZoekwoorden() {
     <div class="p-kaart-inhoud">${window.Zoekwoorden.html(lijst, { aantal: 8, alle: pvState.zwAlle })}</div>`;
 }
 
-// Compact overzicht bovenin: op hoeveel zoekwoorden staan jullie waar, met de beste posities als lijst.
+// Is dit een zoekopdracht op de bedrijfsnaam? Die laten we weg, want ze zeggen niets over wat de blogs doen.
+function pvIsMerkzoekwoord(q, termen) {
+  const k = String(q || '').toLowerCase();
+  return termen.some((t) => t && k.includes(t));
+}
+function pvMerkTermen(d) {
+  const m = d.totalen && d.totalen.merk;
+  const uitMerk = (m && Array.isArray(m.zoektermen) ? m.zoektermen : []).map((t) => String(t && (t.q || t.zoekterm || t.term || t) || '').toLowerCase().trim());
+  const naam = String(d.klantNaam || '').toLowerCase().trim();
+  return uitMerk.concat(naam ? [naam] : []).filter((t) => t.length >= 3);
+}
+
+// Overzicht bovenin: op hoeveel zoekwoorden staan jullie waar, met de hoogste posities als lijst.
 function pvTekenZwTop() {
   const box = document.getElementById('pvZwTop');
   if (!box || !pvState.data || !window.Zoekwoorden) return;
-  const alle = window.Zoekwoorden.samenvoegen(pvZoekwoordenBlogs(), 'positie');
-  const lijst = alle.filter((x) => x.p !== null && x.i >= 10);
+  const termen = pvMerkTermen(pvState.data);
+  const lijst = window.Zoekwoorden.samenvoegen(pvZoekwoordenBlogs(), 'positie').filter((x) => x.p !== null && x.i >= 10 && !pvIsMerkzoekwoord(x.q, termen));
   if (!lijst.length) { box.style.display = 'none'; return; }
   box.style.display = '';
   const v = window.Zoekwoorden.verdeling(lijst, 10);
@@ -653,8 +666,10 @@ function pvTekenZwTop() {
   if (v.p1) delen.push(`${stuks(v.p1)} op pagina 1`);
   if (v.p2) delen.push(`${stuks(v.p2)} op pagina 2`);
   if (v.verder) delen.push(`${stuks(v.verder)} op pagina 3 of verder`);
-  box.innerHTML = `<div class="p-kaart-kop"><div class="p-kaart-titel-blok"><h2 class="p-kaart-titel">Zoekwoorden waarop jullie gevonden worden</h2><div class="p-kaart-uitleg">${pvEsc(delen.join(', '))}. Dit zijn de zoekwoorden waarbij een van jullie blogs minstens 10 keer is getoond. Een lage positie is beter, pagina 1 is positie 1 tot en met 10. Alle zoekwoorden staan verderop bij Zoekwoorden.</div></div></div>
-    <div class="p-kaart-inhoud">${window.Zoekwoorden.html(lijst, { aantal: 5, zonderMeer: true })}</div>`;
+  const koppen = [['p1', 'Pagina 1', v.p1], ['p2', 'Pagina 2', v.p2], ['p3', 'Pagina 3 of verder', v.verder]].filter((x) => x[2] > 0);
+  const verd = `<div class="pv-vd" role="img" aria-label="${pvEsc('Zoekwoorden per pagina in Google. ' + koppen.map((x) => x[1] + ': ' + x[2]).join(', '))}"><div class="pv-vd-balk">${koppen.map((x) => `<i class="pv-vd-${x[0]}" style="flex:${x[2]}"></i>`).join('')}</div><ul class="pv-vd-legenda">${koppen.map((x) => `<li><i class="pv-vd-${x[0]}"></i>${pvEsc(x[1])} <b>${x[2]}</b></li>`).join('')}</ul></div>`;
+  box.innerHTML = `<div class="p-kaart-kop"><div class="p-kaart-titel-blok"><h2 class="p-kaart-titel">Jullie worden gevonden op ${pvEsc(stuks(v.totaal))}</h2><div class="p-kaart-uitleg">${pvEsc(delen.join(', '))}. Dit zijn zoekwoorden, zonder zoekopdrachten op jullie bedrijfsnaam, waarbij een van jullie blogs minstens 10 keer is getoond. Een lage positie is beter, pagina 1 is positie 1 tot en met 10.</div></div></div>
+    <div class="p-kaart-inhoud">${verd}${window.Zoekwoorden.html(lijst, { aantal: 8, alle: pvState.zwTopAlle, meerAttr: 'data-zwtop-meer' })}</div>`;
 }
 
 function pvTekenInzichten() {

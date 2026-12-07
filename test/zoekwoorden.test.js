@@ -35,3 +35,10 @@ test('sorteren op positie zet de hoogste positie bovenaan en telt de verdeling',
   assert.deepStrictEqual(l.map((x) => x.q), ['d', 'b', 'c', 'a', 'e']);
   assert.deepStrictEqual(Z.verdeling(l, 10), { p1: 1, p2: 1, verder: 1, totaal: 3 });
 });
+
+test('toon alle knop gebruikt het meegegeven attribuut', () => {
+  const rij = (n) => ({ q: 'zoek' + n, c: 0, i: 20, p: n });
+  const l = Z.samenvoegen([{ zoekwoorden: Array.from({ length: 12 }, (_, n) => rij(n + 1)) }], 'positie');
+  assert.ok(Z.html(l, { aantal: 8, meerAttr: 'data-zwtop-meer' }).includes('data-zwtop-meer'));
+  assert.ok(Z.html(l, { aantal: 8 }).includes('data-zw-meer'));
+});
