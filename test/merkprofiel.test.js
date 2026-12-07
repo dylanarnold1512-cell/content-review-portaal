@@ -351,3 +351,20 @@ test('bouwKennisdocument zet goedgekeurde extra regels onderaan, na de standaard
   assert.ok(doc.trimEnd().endsWith('Regel twee.'));
   assert.ok(!bouwKennisdocument(secties, {}).includes(EXTRA_REGELS_TITEL));
 });
+
+test('controleerLengte weigert een te lang antwoord in plaats van het stil af te kappen', () => {
+  const m = require('../src/services/merkprofiel');
+  // Een antwoord van precies de limiet mag.
+  const passend = KORT.replace('Een vergaderlocatie in Utrecht.', 'a'.repeat(m.MAX_KORT_ANTWOORD));
+  assert.doesNotThrow(() => m.controleerLengte('samenvatting', passend));
+  // Een antwoord van 1 teken te veel geeft een melding met het kopje en de aantallen.
+  const teLang = KORT.replace('Een vergaderlocatie in Utrecht.', 'a'.repeat(m.MAX_KORT_ANTWOORD + 1));
+  assert.throws(() => m.controleerLengte('samenvatting', teLang), /Wie jullie zijn.*te lang.*600.*601/);
+  // Het hele blok mag langer zijn dan 600 tekens zolang elk antwoord binnen de limiet blijft.
+  const vijfLang = ['Wie jullie zijn', 'Voor wie jullie er zijn', 'Wat jullie onderscheidt', 'Zo klinken jullie', 'Waar we niet over schrijven'].map((l) => `${l}: ${'b'.repeat(500)}`).join('\n');
+  assert.doesNotThrow(() => m.controleerLengte('samenvatting', vijfLang));
+  // Leeg (bevestigen zonder tekst) en andere regels.
+  assert.doesNotThrow(() => m.controleerLengte('samenvatting', ''));
+  assert.doesNotThrow(() => m.controleerLengte('sectie-1', 'x'.repeat(m.MAX_OPMERKING)));
+  assert.throws(() => m.controleerLengte('feit-abc', 'x'.repeat(m.MAX_OPMERKING + 1)), /te lang.*1000.*1001/);
+});

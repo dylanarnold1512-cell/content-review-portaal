@@ -39,34 +39,36 @@
     return '';
   }
 
-  // Het blok bovenaan: het merk in vijf regels, met bevestigen of aanpassen.
-  let kortBewerken = false;
+  // Het blok bovenaan: het merk in vijf regels. Elk antwoord pas je los aan en sla je los op.
+  // De limieten staan ook op de server (MAX_KORT_ANTWOORD en MAX_OPMERKING in services/merkprofiel.js).
+  const MAX_KORT = 600;
+  const MAX_OPM = 1000;
+  let kortRegelOpen = -1;
   function samenvattingHtml() {
     const sv = profiel.samenvatting;
     if (!sv) return '';
-    if (kortBewerken) {
-      const tekst = sv.regels.map((r) => `${r.label}: ${r.tekst}`).join('\n');
-      return `<div class="mp-kort" id="mpKort">
-        <h3>In het kort</h3>
-        <p class="mp-uitleg">Pas de tekst aan en laat de vijf kopjes staan. Zo schrijven wij voortaan over jullie.</p>
-        <textarea class="mp-kort-tekst" rows="10">${esc(tekst)}</textarea>
-        <div class="mp-kort-acties"><button type="button" class="btn-save-sm" data-actie="kort-opslaan">Opslaan</button>
-        <button type="button" class="mp-link" data-actie="kort-annuleer">Annuleren</button>
-        ${sv.aangepast ? '<button type="button" class="mp-link" data-actie="kort-terug">Terug naar ons voorstel</button>' : ''}</div>
-      </div>`;
-    }
-    const regels = sv.regels.map((r) => `<div class="mp-kort-regel"><div class="mp-kort-label">${esc(r.label)}</div><div class="mp-kort-waarde">${esc(r.tekst)}</div></div>`).join('');
+    const regels = sv.regels.map((r, i) => {
+      if (i === kortRegelOpen) {
+        return `<div class="mp-kort-regel"><div class="mp-kort-label">${esc(r.label)}</div><div class="mp-kort-waarde">
+          <textarea class="mp-kort-tekst" rows="4" maxlength="${MAX_KORT}" aria-label="${esc(r.label)}">${esc(r.tekst)}</textarea>
+          <div class="mp-teller" data-teller>${r.tekst.length} van ${MAX_KORT} tekens</div>
+          <div class="mp-kort-acties"><button type="button" class="btn-save-sm" data-actie="kort-regel-opslaan" data-index="${i}">Opslaan</button>
+          <button type="button" class="mp-link" data-actie="kort-regel-annuleer">Annuleren</button></div>
+        </div></div>`;
+      }
+      return `<div class="mp-kort-regel"><div class="mp-kort-label">${esc(r.label)}</div><div class="mp-kort-waarde">${esc(r.tekst)} <button type="button" class="mp-link" data-actie="kort-regel-aanpassen" data-index="${i}">Aanpassen</button></div></div>`;
+    }).join('');
     const stand = sv.bevestigd
       ? `<span class="mp-bron mp-bron-ok">${sv.aangepast ? 'door jou aangepast' : 'door jou bevestigd'}</span>`
       : '<span class="mp-bron mp-bron-open">graag even bevestigen</span>';
-    const knoppen = sv.bevestigd && !sv.aangepast
-      ? '<button type="button" class="mp-link" data-actie="kort-aanpassen">Aanpassen</button><button type="button" class="mp-link" data-actie="kort-terugzetten">Bevestiging intrekken</button>'
-      : `${sv.bevestigd ? '' : '<button type="button" class="btn-save-sm" data-actie="kort-klopt">Dit klopt</button>'}<button type="button" class="mp-link" data-actie="kort-aanpassen">Aanpassen</button>`;
+    const knoppen = `${sv.bevestigd ? '' : '<button type="button" class="btn-save-sm" data-actie="kort-klopt">Dit klopt</button>'}`
+      + `${sv.bevestigd && !sv.aangepast ? '<button type="button" class="mp-link" data-actie="kort-terugzetten">Bevestiging intrekken</button>' : ''}`
+      + `${sv.aangepast ? '<button type="button" class="mp-link" data-actie="kort-terug">Terug naar ons voorstel</button>' : ''}`;
     return `<div class="mp-kort" id="mpKort">
       <div class="mp-kort-kop"><h3>In het kort</h3>${stand}</div>
-      <p class="mp-uitleg">Dit is het beeld dat wij van jullie merk hebben. Onze blogs zijn hierop gebaseerd.</p>
+      <p class="mp-uitleg">Dit is het beeld dat wij van jullie merk hebben. Onze blogs zijn hierop gebaseerd. Pas een antwoord aan met Aanpassen, het wordt direct los opgeslagen.</p>
       ${regels}
-      <div class="mp-kort-acties">${knoppen}</div>
+      ${knoppen ? `<div class="mp-kort-acties">${knoppen}</div>` : ''}
     </div>`;
   }
 
@@ -105,9 +107,9 @@
         ${f.beschermd ? '' : `<button type="button" class="mp-link" data-actie="aanpassen">${f.open && !aangepast ? 'Invullen' : 'Aanpassen'}</button>`}
         <button type="button" class="mp-link" data-actie="opmerking">Opmerking</button>
       </div>
-      <div class="mp-aanpas-form hidden"><textarea class="mp-aanpas-tekst" rows="3" placeholder="${f.open ? 'Vul hier in wat wel klopt.' : 'Schrijf hier de juiste tekst.'}">${f.open ? '' : esc(f.tekst)}</textarea>
+      <div class="mp-aanpas-form hidden"><textarea class="mp-aanpas-tekst" rows="3" maxlength="${MAX_OPM}" placeholder="${f.open ? 'Vul hier in wat wel klopt.' : 'Schrijf hier de juiste tekst.'}">${f.open ? '' : esc(f.tekst)}</textarea>
         <button type="button" class="btn-save-sm" data-actie="aanpassen-opslaan">Opslaan</button>${aangepast ? '<button type="button" class="mp-link" data-actie="aanpassen-terug">Terug naar origineel</button>' : ''}</div>
-      <div class="mp-opm-form hidden"><textarea class="mp-opm-tekst" rows="2" placeholder="Wat klopt er niet, of wat mogen we weten?">${esc(f.opmerking)}</textarea>
+      <div class="mp-opm-form hidden"><textarea class="mp-opm-tekst" rows="2" maxlength="${MAX_OPM}" placeholder="Wat klopt er niet, of wat mogen we weten?">${esc(f.opmerking)}</textarea>
         <button type="button" class="btn-save-sm" data-actie="opmerking-opslaan">Opslaan</button></div>
     </li>`;
   }
@@ -175,7 +177,7 @@
       const vorm = `<div class="mp-feit-acties">${opties}
           <button type="button" class="mp-link" data-actie="keuze-niet" data-id="${esc(t.id)}">Liever niet noemen in blogs${advies.sleutel === 'niet' ? ' (ons advies)' : ''}</button>
           <button type="button" class="mp-link" data-actie="keuze-eigen" data-id="${esc(t.id)}">Zelf invullen</button></div>
-        <div class="mp-aanpas-form hidden" data-eigen="${esc(t.id)}"><textarea class="mp-aanpas-tekst" rows="2" placeholder="Schrijf hier wat wel klopt."></textarea>
+        <div class="mp-aanpas-form hidden" data-eigen="${esc(t.id)}"><textarea class="mp-aanpas-tekst" rows="2" maxlength="${MAX_OPM}" placeholder="Schrijf hier wat wel klopt."></textarea>
           <button type="button" class="btn-save-sm" data-actie="keuze-eigen-opslaan" data-id="${esc(t.id)}">Opslaan</button></div>`;
       const verschil = t.onderwerp
         ? `<strong>${esc(t.onderwerp.charAt(0).toUpperCase() + t.onderwerp.slice(1))}:</strong> de website noemt ${esc(t.website)}, jullie eigen document noemt ${esc(t.document)}.`
@@ -363,8 +365,10 @@
     try {
       await apiMp(`/${clientId}/merkprofiel/beoordeel`, { method: 'POST', body: JSON.stringify({ regelId, status, opmerking, regelTekst }) });
       await laad(true);
+      return true;
     } catch (err) {
       if (fout) fout.textContent = err.message;
+      return false;
     }
   }
 
@@ -395,6 +399,12 @@
     const root = el('merkprofielInhoud');
     if (!root || root.dataset.gebonden) return;
     root.dataset.gebonden = '1';
+    root.addEventListener('input', (e) => {
+      const ta = e.target;
+      if (!ta || !ta.classList || !ta.classList.contains('mp-kort-tekst')) return;
+      const teller = ta.parentNode.querySelector('[data-teller]');
+      if (teller) teller.textContent = `${ta.value.length} van ${MAX_KORT} tekens`;
+    });
     root.addEventListener('toggle', (e) => {
       if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-keuzeblok')) keuzeBlokOpen = e.target.open;
       if (e.target && e.target.classList && e.target.classList.contains('mp-termen-sectie')) termenOpen = e.target.open;
@@ -405,7 +415,7 @@
       const term = e.target.value.trim();
       if (term) wijzigVerbod('voeg', term);
     });
-    root.addEventListener('click', (e) => {
+    root.addEventListener('click', async (e) => {
       const knop = e.target.closest('[data-actie]');
       if (!knop) return;
       const actie = knop.dataset.actie;
@@ -438,22 +448,22 @@
         return;
       }
       if (actie === 'kort-klopt') return bewaar('samenvatting', 'klopt', '', 'In het kort');
-      if (actie === 'kort-terugzetten' || actie === 'kort-terug') { kortBewerken = false; return bewaar('samenvatting', 'geen', '', 'In het kort'); }
-      if (actie === 'kort-aanpassen') { kortBewerken = true; return render(); }
-      if (actie === 'kort-annuleer') { kortBewerken = false; return render(); }
-      if (actie === 'kort-opslaan') {
+      if (actie === 'kort-terugzetten' || actie === 'kort-terug') { kortRegelOpen = -1; return bewaar('samenvatting', 'geen', '', 'In het kort'); }
+      if (actie === 'kort-regel-aanpassen') { kortRegelOpen = Number(knop.dataset.index); return render(); }
+      if (actie === 'kort-regel-annuleer') { kortRegelOpen = -1; return render(); }
+      if (actie === 'kort-regel-opslaan') {
+        const i = Number(knop.dataset.index);
         const ta = el('merkprofielInhoud').querySelector('.mp-kort-tekst');
-        const tekst = ta ? ta.value.trim() : '';
-        if (!tekst) return;
+        const tekst = ta ? ta.value.replace(/\s*\r?\n\s*/g, ' ').trim() : '';
         const fout = el('merkprofielFout');
-        const labels = ['Wie jullie zijn', 'Voor wie jullie er zijn', 'Wat jullie onderscheidt', 'Zo klinken jullie', 'Waar we niet over schrijven'];
-        const regels = tekst.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
-        if (!labels.every((l) => regels.some((r) => r.toLowerCase().indexOf(l.toLowerCase() + ':') === 0))) {
-          if (fout) fout.textContent = 'Laat de vijf kopjes met een dubbele punt staan.';
-          return;
-        }
-        kortBewerken = false;
-        return bewaar('samenvatting', 'aangepast', regels.join('\n'), 'In het kort');
+        if (!tekst) { if (fout) fout.textContent = 'Vul een antwoord in.'; return; }
+        if (tekst.length > MAX_KORT) { if (fout) fout.textContent = `Het antwoord is te lang. Maximaal ${MAX_KORT} tekens, nu ${tekst.length}.`; return; }
+        const nieuw = profiel.samenvatting.regels.map((r, j) => `${r.label}: ${j === i ? tekst : r.tekst}`);
+        const vorige = kortRegelOpen;
+        kortRegelOpen = -1;
+        const gelukt = await bewaar('samenvatting', 'aangepast', nieuw.join('\n'), 'In het kort');
+        if (!gelukt) kortRegelOpen = vorige;
+        return;
       }
       if (actie === 'sectie-klopt') return bewaar(`sectie-${kaart.dataset.sectie}`, 'klopt', '', '');
       if (actie === 'sectie-terug') return bewaar(`sectie-${kaart.dataset.sectie}`, 'geen', '', '');
