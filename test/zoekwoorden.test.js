@@ -29,3 +29,9 @@ test('html is leeg zonder data en escapet tekst', () => {
   assert.ok(h.includes('&lt;b&gt;'));
   assert.ok(!h.includes('<b>x'));
 });
+
+test('sorteren op positie zet de hoogste positie bovenaan en telt de verdeling', () => {
+  const l = Z.samenvoegen([{ zoekwoorden: [{ q: 'a', c: 0, i: 50, p: 25 }, { q: 'b', c: 0, i: 20, p: 3 }, { q: 'c', c: 0, i: 15, p: 14 }, { q: 'd', c: 0, i: 5, p: 1 }, { q: 'e', c: 0, i: 40 }] }], 'positie');
+  assert.deepStrictEqual(l.map((x) => x.q), ['d', 'b', 'c', 'a', 'e']);
+  assert.deepStrictEqual(Z.verdeling(l, 10), { p1: 1, p2: 1, verder: 1, totaal: 3 });
+});

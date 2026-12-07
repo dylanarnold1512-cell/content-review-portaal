@@ -320,7 +320,7 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
       paginaweergaven: num(b.paginaweergaven),
       talen: parseTalen(b.talen),
       zoekwoorden: parseZoekwoorden(b.zoekwoorden)
-        .slice(0, 5)
+        .slice(0, 10)
         .map((z) => ({ q: z.q, c: z.c || 0, i: z.i || 0, p: z.p, label: positieLabel(z.p) }))
     };
   });

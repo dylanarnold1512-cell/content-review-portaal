@@ -176,7 +176,7 @@ function pvHoofdstukken(d) {
     lead: t.vertoningen > 0 ? `Google liet jullie blogs ${F.getal(t.vertoningen)} keer zien. Dat is waar alles begint.` : 'Een nieuwe blog heeft meestal een paar weken nodig voordat Google hem laat zien. Zodra het zover is, zie je het hier.',
     inhoud: V.raster(
       V.stat({ label: 'Keer getoond in Google', info: PV_INFO.getoond, groot: true, waarde: F.getal(t.vertoningen), tel: t.vertoningen, delta: F.verschil(t.vertoningen, t.vertoningenVorig), tekst: vorigTekst(t.vertoningenVorig) || 'Hoe vaak een blog in de zoekresultaten stond', inhoud: grafiek1 }) +
-      '<div class="v-kolom-stapel">' + stapel1.join('') + '</div>', 'groot')
+      '<div class="v-kolom-stapel">' + stapel1.join('') + '</div>', 'groot') + '<section class="p-kaart pv-zwtop" id="pvZwTop"></section>'
   });
 
   // 2. Doorklikken
@@ -478,6 +478,7 @@ function renderPrestatiesV2(d) {
   });
   pvTekenInzichten();
   pvTekenZoekwoorden();
+  pvTekenZwTop();
   pvTekenEffecten();
   document.getElementById('pvBlogControls').innerHTML = pvControlsHtml();
   document.getElementById('pvBlogList').innerHTML = pvLijstHtml();
@@ -570,6 +571,7 @@ function pvTekenTaalRij() {
   const tegels = document.getElementById('pvTiles');
   if (tegels) tegels.innerHTML = pvTiles(pvTotalenVoorTaal(d.totalen));
   pvTekenZoekwoorden();
+  pvTekenZwTop();
   const weken = document.getElementById('pvWekenKaart');
   if (weken) weken.style.display = pvState.taal ? 'none' : '';
 }
@@ -631,10 +633,28 @@ function pvTekenZoekwoorden() {
     box.innerHTML = '<div class="p-kaart-kop"><div class="p-kaart-titel-blok"><h2 class="p-kaart-titel">Zoekwoorden</h2><div class="p-kaart-uitleg">Voor deze taal zijn nog geen zoekwoorden gemeten. Die komen na de volgende dagelijkse update.</div></div></div>';
     return;
   }
-  const keuzes = [['vertoningen', 'Meest getoond'], ['bezoekers', 'Meeste bezoekers']];
+  const keuzes = [['vertoningen', 'Meest getoond'], ['bezoekers', 'Meeste bezoekers'], ['positie', 'Hoogste positie']];
   box.innerHTML = `<div class="p-kaart-kop"><div class="p-kaart-titel-blok"><h2 class="p-kaart-titel">Zoekwoorden</h2><div class="p-kaart-uitleg">Waar mensen op zochten toen ze jullie blogs in Google zagen. Een lage positie is beter, pagina 1 is positie 1 tot en met 10.</div></div>
     <div class="pv-periode" role="group" aria-label="Sorteer zoekwoorden">${keuzes.map((k) => `<button type="button" class="pv-chip${pvState.zwSort === k[0] ? ' pv-chip-aan' : ''}" data-pv-zwsort="${k[0]}">${k[1]}</button>`).join('')}</div></div>
     <div class="p-kaart-inhoud">${window.Zoekwoorden.html(lijst, { aantal: 8, alle: pvState.zwAlle })}</div>`;
+}
+
+// Compact overzicht bovenin: op hoeveel zoekwoorden staan jullie waar, met de beste posities als lijst.
+function pvTekenZwTop() {
+  const box = document.getElementById('pvZwTop');
+  if (!box || !pvState.data || !window.Zoekwoorden) return;
+  const alle = window.Zoekwoorden.samenvoegen(pvZoekwoordenBlogs(), 'positie');
+  const lijst = alle.filter((x) => x.p !== null && x.i >= 10);
+  if (!lijst.length) { box.style.display = 'none'; return; }
+  box.style.display = '';
+  const v = window.Zoekwoorden.verdeling(lijst, 10);
+  const stuks = (n) => `${n} ${n === 1 ? 'zoekwoord' : 'zoekwoorden'}`;
+  const delen = [];
+  if (v.p1) delen.push(`${stuks(v.p1)} op pagina 1`);
+  if (v.p2) delen.push(`${stuks(v.p2)} op pagina 2`);
+  if (v.verder) delen.push(`${stuks(v.verder)} op pagina 3 of verder`);
+  box.innerHTML = `<div class="p-kaart-kop"><div class="p-kaart-titel-blok"><h2 class="p-kaart-titel">Zoekwoorden waarop jullie gevonden worden</h2><div class="p-kaart-uitleg">${pvEsc(delen.join(', '))}. Dit zijn de zoekwoorden waarbij een van jullie blogs minstens 10 keer is getoond. Een lage positie is beter, pagina 1 is positie 1 tot en met 10. Alle zoekwoorden staan verderop bij Zoekwoorden.</div></div></div>
+    <div class="p-kaart-inhoud">${window.Zoekwoorden.html(lijst, { aantal: 5, zonderMeer: true })}</div>`;
 }
 
 function pvTekenInzichten() {
