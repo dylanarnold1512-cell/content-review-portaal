@@ -485,6 +485,21 @@ router.post('/:clientId/beeldbank/upload', requireLogin, async (req, res) => {
   }
 });
 
+// Voorbeeld van een afbeelding uit de beeldbank (voor het hoveren in het tabblad). Alleen voor de ingelogde klant.
+router.get('/:clientId/beeldbank/afbeelding/:driveFileId', requireLogin, async (req, res) => {
+  try {
+    const config = getClient(req.params.clientId);
+    if (!(await beeldbankService.beeldbankAan(config))) return res.status(404).json({ error: 'De beeldbank staat niet aan voor deze klant.' });
+    const antwoord = await beeldbankService.haalAfbeelding(config.naam, req.params.driveFileId);
+    if (!antwoord.ok) return res.status(antwoord.status || 502).json({ error: 'Voorbeeld niet beschikbaar.' });
+    res.set('Content-Type', antwoord.mime);
+    res.set('Cache-Control', 'private, max-age=86400');
+    res.send(antwoord.buffer);
+  } catch (err) {
+    res.status(502).json({ error: 'Voorbeeld niet beschikbaar.' });
+  }
+});
+
 router.post('/:clientId/beeldbank/verwijder', requireLogin, async (req, res) => {
   try {
     const config = getClient(req.params.clientId);
