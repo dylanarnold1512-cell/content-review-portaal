@@ -56,7 +56,7 @@ function pvTotalenVoorTaal(t) {
 const PV_INFO = {
   getoond: 'Hoe vaak een van jullie blogs in de zoekresultaten van Google stond. Dat gebeurt vaak eerder dan dat iemand doorklikt.',
   bezoekers: 'Hoe vaak iemand in Google op een van jullie blogs klikte. Gemeten door Google zelf.',
-  positie: 'Het gemiddelde van de plek waarop de hoofdzoekwoorden van de blogs staan. Pagina 1 zijn de eerste tien resultaten. Lager is beter.',
+  positie: 'Het gemiddelde van de plek waarop de hoofdzoekwoorden van de blogs staan. Pagina 1 zijn de eerste tien resultaten. Lager is beter. Dit is een gemiddelde over alle zoekers en de gekozen periode. Als je zelf zoekt, staat een blog vaak hoger, omdat Google resultaten aanpast aan jouw locatie en eerdere bezoeken.',
   paginaweergaven: 'Hoe vaak een blogpagina is geopend, uit Google Analytics. Dit kan ook door bezoekers komen die niet uit Google kwamen.',
   doorklik: 'Hoe vaak iemand op een blog was en meteen doorklikte. Zo meten we wat een blog direct oplevert.',
   direct: 'Aanvragen en boekingen in bezoeken die op een blog begonnen. Zo meten we wat een blog direct oplevert.',
@@ -374,7 +374,7 @@ function pvBlogRegel(b0, idx) {
     : '';
   const detail = open ? `
     <div class="pv-detail">
-      ${b.hoofdwoord && toonNl ? `<div class="pv-hw"><span class="pv-muted">Hoofdzoekwoord:</span> ${pvEsc(b.hoofdwoord)}. ${pvEsc(b.hoofdwoordTekst || '')}${pijl}</div>` : ''}
+      ${b.hoofdwoord && toonNl ? `<div class="pv-hw"><span class="pv-muted">Hoofdzoekwoord:</span> ${pvEsc(b.hoofdwoord)}. ${pvEsc(b.hoofdwoordTekst || '')}${pijl}<div class="pv-muted">Gemiddelde over alle zoekers en de gekozen periode. Zelf zoeken geeft vaak een betere positie.</div></div>` : ''}
       ${b.indexatie && b.indexatie.tekst ? `<div class="pv-hw"><span class="pv-muted">In Google:</span> ${pvEsc(b.indexatie.tekst)}</div>` : ''}
       ${gedragRegels.length ? `<div class="pv-hw"><span class="pv-muted">Op de website:</span> ${gedragRegels.map(pvEsc).join('. ')}.</div>` : ''}
       ${b.paginaweergaven !== null && b.paginaweergaven !== undefined ? `<div class="pv-hw"><span class="pv-muted">Paginaweergaven:</span> ${pvNl(b.paginaweergaven)}</div>` : ''}

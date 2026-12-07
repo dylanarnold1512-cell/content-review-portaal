@@ -61,6 +61,7 @@ const REGELS = {
   kleinAantalVertoningen: 100,
   groeiMinToename: 10,
   groeiFactor: 1.2,
+  hkMinVertoningen: 20,
   maxInzichten: 15
 };
 
@@ -266,6 +267,7 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
     }
     let hoofdwoordTekst;
     if (!b.hoofdkeyword) hoofdwoordTekst = null;
+    else if (hkPos !== null && (num(b.hk_vertoningen) || 0) < REGELS.hkMinVertoningen) hoofdwoordTekst = `Nog te weinig gegevens voor een betrouwbare positie (${num(b.hk_vertoningen) || 0} keer getoond)`;
     else if (hkPos !== null) hoofdwoordTekst = `${positieLabel(hkPos)} (positie ${nl1(hkPos)})`;
     else if (vertoningen > 0) hoofdwoordTekst = 'Nog niet zichtbaar voor dit zoekwoord';
     else hoofdwoordTekst = 'Nog geen meting';

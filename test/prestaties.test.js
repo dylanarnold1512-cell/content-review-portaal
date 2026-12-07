@@ -246,3 +246,15 @@ test('status groeit: vaker getoond dan de periode ervoor, nog geen clicks', () =
   const s = Object.fromEntries(r.blogs.map((b) => [b.titel, b.status.code]));
   assert.deepEqual(s, { groeit: 'groeit', gelijk: 'getoond', klein: 'getoond', klik: 'clicks' });
 });
+
+test('hoofdzoekwoord met weinig vertoningen krijgt geen positie maar een uitleg', () => {
+  const r = bouwPrestaties({ overzicht, weken: [], blogs: [
+    blog({ titel: 'Weinig', hoofdkeyword: 'woord', vertoningen: 30, hk_positie: 35, hk_vertoningen: 8 }),
+    blog({ titel: 'Genoeg', hoofdkeyword: 'woord', vertoningen: 60, hk_positie: 4, hk_vertoningen: 50 })
+  ] }, '2026-09-29');
+  const weinig = r.blogs.find((b) => b.titel === 'Weinig');
+  const genoeg = r.blogs.find((b) => b.titel === 'Genoeg');
+  assert.match(weinig.hoofdwoordTekst, /te weinig gegevens/);
+  assert.doesNotMatch(weinig.hoofdwoordTekst, /35/);
+  assert.match(genoeg.hoofdwoordTekst, /Pagina 1/);
+});
