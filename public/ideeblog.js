@@ -207,8 +207,8 @@
       '<div><h2>Gelukt, je idee is binnen</h2><p>' + (vandaag ? 'We schrijven je blog nu.' : 'We schrijven je blog op ' + esc(dl) + '.') + '</p></div></div>' +
       '<div><div class="ib-verder-kop">Zo gaat het verder</div>' +
       '<div class="ib-tijdlijn">' + kolom(1, 'var(--p-goed)', 'var(--p-goed-zacht)', true) + '<div class="ib-tijd-tekst"><b>Wij schrijven je blog</b><span>' + (vandaag ? 'Dat gebeurt nu, op basis van jouw feiten. Het duurt even.' : 'Op ' + esc(dl) + ', in de ochtend. Op basis van jouw feiten.') + '</span></div></div>' +
-      '<div class="ib-tijdlijn">' + kolom(2, 'var(--p-let-op)', 'var(--p-let-op-zacht)', true) + '<div class="ib-tijd-tekst"><b>Jij krijgt een mail om hem te controleren</b><span>Zodra hij klaar is. Je leest hem bij Blogs. Past er iets niet? Laat het ons weten, dan passen we hem aan.</span></div></div>' +
-      '<div class="ib-tijdlijn">' + kolom(3, 'var(--p-plan)', 'var(--p-plan-zacht)', false) + '<div class="ib-tijd-tekst"><b>Na goedkeuren gaat hij live</b><span>De eerstvolgende ochtend om 11.00 uur.</span></div></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(2, 'var(--p-let-op)', 'var(--p-let-op-zacht)', true) + '<div class="ib-tijd-tekst"><b>Jij krijgt een mail om hem te lezen</b><span>Zodra hij klaar is. Je leest hem bij Blogs. Past er iets niet? Pas de tekst daar zelf aan, met de knop Tekst aanpassen.</span></div></div>' +
+      '<div class="ib-tijdlijn">' + kolom(3, 'var(--p-plan)', 'var(--p-plan-zacht)', false) + '<div class="ib-tijd-tekst"><b>Keur hem goed en hij gaat live</b><span>Na goedkeuren staat hij de eerstvolgende ochtend om 11.00 uur op je website. Je vindt hem altijd terug bij Mijn ideeën.</span></div></div></div>' +
       '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" id="ibNaarBlogs">Naar Blogs</button><button type="button" class="ib-licht" id="ibOpnieuw">Nog een idee invullen</button></div>' +
       '<div class="ib-voet">Een volgende eigen blog kan weer vanaf volgende week.</div></section>';
   }
@@ -316,6 +316,13 @@
     if (!d) return '<div class="p-ov-datum"><b>–</b><span>&nbsp;</span></div>';
     return '<div class="p-ov-datum"><b>' + d.dag + '</b><span>' + esc(MAANDEN[d.maand].slice(0, 3)) + '</span></div>';
   }
+  // Is de blog geschreven, dan gaat de klant met een knop rechtstreeks naar de blog: lezen, tekst aanpassen of goedkeuren.
+  function blogLink(i) {
+    const tekst = { 'Ter review': 'Lezen en aanpassen', Goedgekeurd: 'Bekijk blog', Gepubliceerd: 'Bekijk blog', Afgewezen: 'Bekijk blog' }[i.status];
+    if (!tekst) return '';
+    const hoofd = i.status === 'Ter review' ? ' ib-klein-hoofd' : '';
+    return '<a class="ib-klein ib-klein-link' + hoofd + '" href="/' + encodeURIComponent(clientId) + '/' + encodeURIComponent(i.id) + '#blogs">' + tekst + '</a>';
+  }
   function mijnRij(i) {
     const status = STATUS_TEKST[i.status] || i.status;
     const pil = '<span class="p-pil p-pil-' + (MIJN_TOON[i.status] || 'neutraal') + '">' + esc(status) + '</span>';
@@ -341,7 +348,7 @@
     return '<div class="ib-mijn-item' + (bewerk === i.id || intrek === i.id ? ' open' : '') + '" data-id="' + esc(i.id) + '">' +
       '<div class="ib-mijn-rij">' + mijnDatumBlok(i.datum) +
       '<div class="p-bl-rij-tekst"><div class="p-bl-rij-titel">' + esc(i.titel) + '</div><div class="p-ov-rij-meta">' + pil + dag + '</div></div>' +
-      '<div class="ib-mijn-acties">' + acties + '</div></div>' + uitklap + '</div>';
+      '<div class="ib-mijn-acties">' + blogLink(i) + acties + '</div></div>' + uitklap + '</div>';
   }
   function tekenMijn() {
     const doel = el('ibMijn');
@@ -389,7 +396,7 @@
     const tab = el('ideeblogTab');
     if (tab) tab.classList.add('v-tab');
     const kop = V.kop({ titel: 'Bloggenerator', tekst: 'Schrijf zelf een extra blog, naast de blogs die wij al plannen. Jouw feiten staan centraal en wij verzinnen niets bij.', acties: '<span id="ibTegoedChip"></span>' });
-    wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div id="ibMijn"></div><div id="ibRoot" class="ib-root"></div>' }) });
+    wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div class="ib-hoofdrij"><div id="ibRoot" class="ib-root"></div><aside id="ibMijn" class="ib-mijn-kolom"></aside></div>' }) });
     if (V.activeer) V.activeer(wortel.querySelector('[data-v-wereld]'));
   }
 
