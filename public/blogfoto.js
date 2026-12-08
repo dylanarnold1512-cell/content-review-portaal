@@ -8,16 +8,16 @@
     if (!blok || !item.wordpressPostId) return;
     let foto;
     try { foto = await api(pad + '/foto'); } catch (err) { return; }
-    if (!document.getElementById('fotoBlok') || !foto || !foto.url) return;
+    if (!document.getElementById('fotoBlok') || !foto || (!foto.url && !foto.kanWijzigen)) return;
     teken(blok, foto, item, api, pad, clientId);
   }
 
   function teken(blok, foto, item, api, pad, clientId) {
     blok.innerHTML = `<div class="bf-kaart">
-      <img class="bf-img" src="${esc(foto.url)}" alt="${esc(foto.alt)}">
+      ${foto.url ? `<img class="bf-img" src="${esc(foto.url)}" alt="${esc(foto.alt)}">` : ''}
       <div class="bf-tekst"><span class="seo-label">Foto bij deze blog</span>
-        <p class="bf-alt">${esc(foto.alt || 'Zonder beschrijving')}</p>
-        ${foto.kanWijzigen ? '<button class="btn bf-knop" id="bfKies" type="button">Andere foto kiezen</button>' : ''}
+        <p class="bf-alt">${foto.url ? esc(foto.alt || 'Zonder beschrijving') : 'Er staat nog geen foto bij deze blog. Kies er een, anders kan de blog niet live.'}</p>
+        ${foto.kanWijzigen ? `<button class="btn bf-knop" id="bfKies" type="button">${foto.url ? 'Andere foto kiezen' : 'Foto kiezen'}</button>` : ''}
       </div></div><div id="bfKeuze"></div>`;
     const kies = document.getElementById('bfKies');
     if (kies) kies.addEventListener('click', () => openKeuze(blok, foto, item, api, pad, clientId));
