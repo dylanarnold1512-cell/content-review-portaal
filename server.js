@@ -55,6 +55,13 @@ app.use('/fonts', (req, res, next) => {
 // 'no-cache' betekent hier NIET "nooit cachen": het bestand wordt nog steeds lokaal bewaard, maar de
 // browser moet elke keer eerst bij de server checken of het nog actueel is (via ETag), en krijgt bij
 // geen wijziging een snelle 304 terug. Zie systeem-logboek.md, 22-09-2026.
+// Versie van het portaal. De browser vraagt dit op om te zien of er sinds het laden een nieuwe versie live is gegaan
+// (public/versie.js). Op Render is RENDER_GIT_COMMIT de gedeployde commit, anders gebruiken we de starttijd.
+const PORTAAL_VERSIE = process.env.RENDER_GIT_COMMIT || String(Date.now());
+app.get('/versie.json', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ versie: PORTAAL_VERSIE });
+});
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res) => {
     res.setHeader('Cache-Control', 'no-cache');
