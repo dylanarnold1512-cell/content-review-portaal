@@ -1358,3 +1358,19 @@ textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14
 .ib-mijn-bevestig { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; font-size: 14px; }
 .ib-melding[hidden] { display: none; }
 @media (max-width: 700px) { .ib-mijn-rij { grid-template-columns: 52px minmax(0, 1fr); } .ib-mijn-acties { grid-column: 1 / -1; justify-content: flex-start; } }
+
+/* Klant past de tekst van zijn eigen ideeblog aan */
+.bt-balk { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 14px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.bt-uitleg { color: var(--text-muted); font-size: 13.5px; margin: 0; }
+.bt-knop { background: var(--text); color: #fff; }
+.bt-editor { margin: 0 0 18px 0; }
+.bt-label { display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 6px 0; }
+.bt-titel { width: 100%; box-sizing: border-box; padding: 10px 12px; font: inherit; font-size: 16px; font-weight: 600; border: 1px solid var(--border); border-radius: 8px; }
+.bt-gereedschap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.bt-gb { padding: 5px 10px; border: 1px solid var(--border); border-radius: 6px; background: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.bt-gb:hover { background: #f4f4f5; }
+.bt-tekst { min-height: 280px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff; outline: none; }
+.bt-tekst:focus, .bt-titel:focus { border-color: var(--text); }
+.bt-fout { color: #b42318; font-size: 13.5px; margin: 10px 0 0 0; }
+.bt-fout[hidden] { display: none; }
+.bt-acties { display: flex; gap: 10px; margin: 14px 0 8px 0; }

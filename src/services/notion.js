@@ -404,6 +404,22 @@ async function updateIdeeblog(clientId, pageId, { titel, slug, feiten }) {
   await notion.blocks.children.append({ block_id: pageId, children });
 }
 
+// De tekst van een geschreven blog vervangen na een aanpassing van de klant. De titel gaat mee. WordPress is al bijgewerkt.
+async function vervangBlogInhoud(clientId, pageId, { titel, blokken }) {
+  const config = getClient(clientId);
+  const notion = getNotionClient(clientId);
+  await notion.pages.update({ page_id: pageId, properties: { [config.fields.title]: { title: [{ text: { content: String(titel || '').slice(0, 2000) } }] } } });
+  let cursor;
+  do {
+    const oud = await notion.blocks.children.list({ block_id: pageId, page_size: 100, ...(cursor ? { start_cursor: cursor } : {}) });
+    for (const blok of oud.results || []) await notion.blocks.delete({ block_id: blok.id });
+    cursor = oud.has_more ? oud.next_cursor : undefined;
+  } while (cursor);
+  for (let i = 0; i < blokken.length; i += 90) {
+    await notion.blocks.children.append({ block_id: pageId, children: blokken.slice(i, i + 90) });
+  }
+}
+
 async function archiveerIdeeblog(clientId, pageId) {
   const notion = getNotionClient(clientId);
   await notion.pages.update({ page_id: pageId, archived: true });
@@ -434,6 +450,7 @@ module.exports = {
   leesIdeeblog,
   updateIdeeblog,
   archiveerIdeeblog,
+  vervangBlogInhoud,
   listIdeaProposals,
   decideIdeaProposal,
   getPerformanceLog,
