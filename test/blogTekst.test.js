@@ -42,3 +42,14 @@ test('ophalen: stuurt het geheim mee en geeft titel en html terug', async () => 
   assert.strictEqual(kop, 'geheim1');
   assert.strictEqual(uit.titel, 'T');
 });
+
+test('foto en fotoZet: sturen de juiste actie naar n8n', async () => {
+  process.env.N8N_PORTAAL_GEHEIM = 'g';
+  const acties = [];
+  const fetchFn = async (url, o) => { acties.push(JSON.parse(o.body)); return { ok: true, status: 200, json: async () => ({ ok: true, url: 'https://x.nl/f.jpg', alt: 'a' }) }; };
+  const f = await b.foto('Hostel Roots', '7', fetchFn);
+  assert.strictEqual(f.url, 'https://x.nl/f.jpg');
+  await b.fotoZet('Hostel Roots', '7', { dataBase64: 'QUJD', mime: 'image/jpeg', bestandsnaam: 'a.jpg', alt: 'a' }, fetchFn);
+  assert.deepStrictEqual(acties.map((x) => x.actie), ['foto', 'fotoZet']);
+  assert.strictEqual(acties[1].mime, 'image/jpeg');
+});
