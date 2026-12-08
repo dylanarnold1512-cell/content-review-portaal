@@ -249,6 +249,7 @@
 
   function teken(focus) {
     el('ibRoot').innerHTML = st.klaar ? tekenKlaar() : (tekenGeblokkeerd() || tekenWizard());
+    lijnUit();
     koppel();
     if (focus === false || st.klaar || (tegoed && !tegoed.magNu)) return;
     const veld = el('ibTitel') || el('ibF_wat') || el('ibZoekwoord');
@@ -350,6 +351,18 @@
       '<div class="p-bl-rij-tekst"><div class="p-bl-rij-titel">' + esc(i.titel) + '</div><div class="p-ov-rij-meta">' + pil + dag + '</div></div>' +
       '<div class="ib-mijn-acties">' + blogLink(i) + acties + '</div></div>' + uitklap + '</div>';
   }
+  // De titel van Mijn ideeën staat op de hoogte van de stappenbalk, de eerste kaart op de hoogte van de kaart van de wizard.
+  function lijnUit() {
+    const kop = document.querySelector('#ibMijn .ib-mijn-kop');
+    if (!kop) return;
+    const root = el('ibRoot');
+    const stappen = root && root.querySelector('.ib-stappen');
+    const kaart = stappen && stappen.nextElementSibling;
+    if (!kaart || window.innerWidth <= 1100) { kop.style.minHeight = ''; kop.style.marginBottom = ''; return; }
+    kop.style.minHeight = Math.round(kaart.getBoundingClientRect().top - root.getBoundingClientRect().top) + 'px';
+    kop.style.marginBottom = '0';
+    kop.style.alignItems = 'center';
+  }
   function tekenMijn() {
     const doel = el('ibMijn');
     if (!doel) return;
@@ -358,6 +371,7 @@
     doel.innerHTML = '<div class="ib-mijn-kop"><h3>Mijn ideeën</h3><span>' + mijn.length + (mijn.length === 1 ? ' idee' : ' ideeën') + '</span></div>' +
       '<div class="p-bl-lijst ib-mijn-lijst">' + mijn.map(mijnRij).join('') + '</div>';
     doel.querySelectorAll('[data-mijn]').forEach((b) => b.addEventListener('click', () => mijnActie(b.dataset.mijn, b.dataset.id)));
+    lijnUit();
   }
   async function laadMijn() {
     try { mijn = (await api('/ideeblog/mijn')).ideeen || []; mijnFout = ''; } catch (err) { mijn = []; mijnFout = ''; }
@@ -398,6 +412,7 @@
     const kop = V.kop({ titel: 'Bloggenerator', tekst: 'Schrijf zelf een extra blog, naast de blogs die wij al plannen. Jouw feiten staan centraal en wij verzinnen niets bij.', acties: '<span id="ibTegoedChip"></span>' });
     wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div class="ib-hoofdrij"><div id="ibRoot" class="ib-root"></div><aside id="ibMijn" class="ib-mijn-kolom"></aside></div>' }) });
     if (V.activeer) V.activeer(wortel.querySelector('[data-v-wereld]'));
+    window.addEventListener('resize', lijnUit);
   }
 
   // Het label Nieuw bij het tabblad verdwijnt zodra de klant het tabblad heeft geopend. Per browser en per klant, alleen een gemak.
