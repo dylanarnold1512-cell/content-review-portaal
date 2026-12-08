@@ -318,6 +318,40 @@ router.put('/:clientId/items/:pageId/tekst', requireLogin, async (req, res) => {
   }
 });
 
+// De uitgelichte foto van een blog: tonen voor elke blog met een WordPress concept, wijzigen alleen bij een eigen idee
+// dat nog niet live staat. De nieuwe foto komt uit de beeldbank van de klant zelf.
+router.get('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
+  try {
+    const config = getClient(req.params.clientId);
+    const item = await notionService.getItemDetail(req.params.clientId, req.params.pageId);
+    if (!item.wordpressPostId) return res.json({ url: '', alt: '', kanWijzigen: false });
+    let uit = { url: '', alt: '' };
+    try { uit = await blogTekstService.foto(config.naam, item.wordpressPostId); } catch (err) { return res.json({ url: '', alt: '', kanWijzigen: false }); }
+    const kan = blogTekstService.magTekstAanpassen(item, config) && (await beeldbankService.beeldbankAan(config));
+    res.json({ url: uit.url || '', alt: uit.alt || '', kanWijzigen: !!kan });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
+  try {
+    const t = await tekstToegestaan(req, res);
+    if (!t) return;
+    if (!(await beeldbankService.beeldbankAan(t.config))) return res.status(404).json({ error: 'De beeldbank staat niet aan voor deze klant.' });
+    const id = String((req.body || {}).driveFileId || '').trim();
+    const lijst = await beeldbankService.lijstAfbeeldingen(t.config.naam);
+    const rij = lijst.find((a) => a.driveFileId === id);
+    if (!rij) return res.status(400).json({ error: 'Deze foto staat niet in jullie beeldbank.' });
+    const beeld = await beeldbankService.haalAfbeelding(t.config.naam, id);
+    if (!beeld.ok) return res.status(502).json({ error: 'De foto kon niet worden opgehaald. Probeer het zo nog eens.' });
+    const uit = await blogTekstService.fotoZet(t.config.naam, t.item.wordpressPostId, { dataBase64: beeld.buffer.toString('base64'), mime: beeld.mime, bestandsnaam: rij.bestandsnaam || 'blogfoto.jpg', alt: rij.alt });
+    res.json({ ok: true, url: uit.url || '', alt: uit.alt || '' });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
 router.post('/:clientId/items/:pageId/approve', requireLogin, async (req, res) => {
   try {
     const config = getClient(req.params.clientId);

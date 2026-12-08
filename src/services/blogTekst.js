@@ -20,7 +20,7 @@ async function roepN8n(klant, body, fetchFn = fetch) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-portaal-geheim': geheim },
       body: JSON.stringify({ klant, ...body }),
-      signal: AbortSignal.timeout(30000)
+      signal: AbortSignal.timeout(60000)
     });
   } catch (err) {
     throw Object.assign(new Error('De blog kon nu niet worden bereikt. Probeer het zo nog eens.'), { status: 502 });
@@ -90,4 +90,7 @@ function htmlNaarBlokken(html) {
   return blokken;
 }
 
-module.exports = { magTekstAanpassen, ophalen, opslaan, htmlNaarBlokken, richText };
+const foto = (klant, wpPostId, fetchFn) => roepN8n(klant, { actie: 'foto', wpPostId }, fetchFn);
+const fotoZet = (klant, wpPostId, inv, fetchFn) => roepN8n(klant, { actie: 'fotoZet', wpPostId, dataBase64: inv.dataBase64, mime: inv.mime, bestandsnaam: inv.bestandsnaam, alt: inv.alt }, fetchFn);
+
+module.exports = { magTekstAanpassen, ophalen, opslaan, foto, fotoZet, htmlNaarBlokken, richText };

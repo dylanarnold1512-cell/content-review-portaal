@@ -1375,6 +1375,24 @@ textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14
 .bt-fout[hidden] { display: none; }
 .bt-acties { display: flex; gap: 10px; margin: 14px 0 8px 0; }
 
+/* Foto bij een blog */
+.bf-kaart { display: flex; gap: 16px; align-items: center; margin: 0 0 14px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+.bf-img { width: 160px; height: 110px; object-fit: cover; border-radius: 8px; flex: 0 0 auto; background: #f4f4f5; }
+.bf-tekst { min-width: 0; }
+.bf-alt { margin: 2px 0 10px 0; font-size: 14px; color: var(--text); }
+.bf-knop { background: #fff; border: 1px solid var(--border); }
+.bf-uitleg { color: var(--text-muted); font-size: 13.5px; margin: 0 0 10px 0; }
+.bf-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.bf-keuze { padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #f4f4f5; cursor: pointer; aspect-ratio: 4 / 3; }
+.bf-keuze img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bf-keuze:hover { border-color: var(--text); }
+.bf-keuze.bezig { opacity: .5; }
+.bf-keuze:disabled { cursor: wait; }
+.bf-fout { color: #b42318; font-size: 13.5px; margin: 6px 0; }
+.bf-fout[hidden] { display: none; }
+.bf-acties { margin: 6px 0 14px 0; }
+@media (max-width: 600px) { .bf-kaart { flex-direction: column; align-items: flex-start; } .bf-img { width: 100%; height: 180px; } }
+
 /* Bloggenerator: Mijn ideeën in een kolom naast de stappen */
 .ib-hoofdrij { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .ib-hoofdrij > .ib-root { flex: 1 1 560px; min-width: 0; }

@@ -764,6 +764,7 @@ async function renderDetail() {
       <div><span class="seo-label">Knop onder de blog</span>${item.cta || '—'}</div>
     </div>
     ${item.status === state.statusValues.approved ? '<p class="goedgekeurd-melding" id="goedgekeurdMelding" role="status"></p>' : ''}
+    <div id="fotoBlok"></div>
     <div id="publicatieBlok"></div>
     ${feedbackBlock}
     ${strategyBlock}
@@ -774,6 +775,7 @@ async function renderDetail() {
 
   if (window.Goedkeuren) window.Goedkeuren.toon(item, () => api(`/${state.clientId}/items/${item.id}`));
   if (window.Publiceren) window.Publiceren.vulDetail(item, state);
+  if (window.BlogFoto) window.BlogFoto.toon(item, api, `/${state.clientId}/items/${item.id}`, state.clientId);
   if (window.BlogTekst) window.BlogTekst.toon(item, api, `/${state.clientId}/items/${item.id}`, () => renderDetail());
 
   const approveBtn = document.getElementById('approveBtn');
