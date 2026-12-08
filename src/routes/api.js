@@ -384,6 +384,9 @@ router.post('/:clientId/items/:pageId/tegenhouden', requireLogin, async (req, re
 });
 
 router.post('/:clientId/ideas', requireLogin, async (req, res) => {
+  // Ideeën gaan nu via de Bloggenerator, daar controleert het portaal feiten, dag en tegoed.
+  return res.status(410).json({ error: 'Ideeën aandragen gaat nu via het tabblad Bloggenerator.' });
+  // eslint-disable-next-line no-unreachable
   try {
     const config = getClient(req.params.clientId);
     const settings = await settingsService.getClientSettings(req.params.clientId, config);
@@ -468,6 +471,47 @@ router.post('/:clientId/ideeblog', requireLogin, async (req, res) => {
       gewenstDatum: String(b.gewenstDatum || '').slice(0, 10)
     };
     const uitkomst = await ideeblogService.maak(req.params.clientId, config.naam, idee, ideeblogDeps(), new Date());
+    res.status(uitkomst.ok ? 200 : 400).json(uitkomst);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Mijn ideeën: de klant ziet zijn eigen ideeblogs en kan een idee dat nog op Gepland staat wijzigen of intrekken.
+async function ideeblogToegestaan(req, res) {
+  const config = getClient(req.params.clientId);
+  const settings = await settingsService.getClientSettings(req.params.clientId, config);
+  if (!settings.ideaEnrichmentEnabled) { res.status(400).json({ error: 'De bloggenerator staat niet aan voor deze klant.' }); return null; }
+  return config;
+}
+
+router.get('/:clientId/ideeblog/mijn', requireLogin, async (req, res) => {
+  try {
+    if (!(await ideeblogToegestaan(req, res))) return;
+    res.json({ ideeen: await ideeblogService.lijst(req.params.clientId, ideeblogDeps()) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/:clientId/ideeblog/:pageId', requireLogin, async (req, res) => {
+  try {
+    const config = await ideeblogToegestaan(req, res);
+    if (!config) return;
+    const b = req.body || {};
+    const idee = { titel: String(b.titel || '').slice(0, 300), feiten: String(b.feiten || '').slice(0, 6000) };
+    const uitkomst = await ideeblogService.wijzig(req.params.clientId, config.naam, req.params.pageId, idee, ideeblogDeps());
+    res.status(uitkomst.ok ? 200 : 400).json(uitkomst);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/:clientId/ideeblog/:pageId', requireLogin, async (req, res) => {
+  try {
+    const config = await ideeblogToegestaan(req, res);
+    if (!config) return;
+    const uitkomst = await ideeblogService.trekIn(req.params.clientId, config.naam, req.params.pageId, ideeblogDeps());
     res.status(uitkomst.ok ? 200 : 400).json(uitkomst);
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -103,6 +103,59 @@ async function maak(clientId, naam, idee, deps, nu) {
   return { ok: true, id: pagina.id, datum: idee.gewenstDatum, waarschuwingen: uitkomst.waarschuwingen, feitenOpgeslagen, direct };
 }
 
+// Mijn ideeën: de ideeblogs van de klant. Alleen wat nog op Gepland staat kan de klant wijzigen of intrekken.
+async function lijst(clientId, deps) {
+  const items = await deps.lijstBlogs(clientId);
+  return items
+    .filter((it) => it.vanKlant)
+    .map((it) => ({
+      id: it.id,
+      titel: it.titel,
+      status: it.status,
+      datum: it.publicatiedatum,
+      feiten: it.status === deps.statusGepland ? it.opmerkingenKlant : '',
+      kanWijzigen: it.status === deps.statusGepland
+    }))
+    .sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));
+}
+
+function telWoordenTekst(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
+
+async function wijzig(clientId, naam, pageId, idee, deps) {
+  const huidig = await deps.leesIdeeblog(clientId, pageId);
+  if (!huidig || !huidig.gepland) return { ok: false, fout: 'Dit idee kan niet meer gewijzigd worden. De blog is al in de maak of klaar.' };
+  const titel = String(idee.titel || '').trim();
+  const feiten = String(idee.feiten || '').trim();
+  const { instellingen } = await laadContext(clientId, naam, deps);
+  if (!titel) return { ok: false, fout: 'Vul in waarover de blog moet gaan.' };
+  if (telWoordenTekst(feiten) < instellingen.minFeitenWoorden) {
+    return { ok: false, fout: 'Geef iets meer informatie. We schrijven alleen over wat jij ons vertelt.' };
+  }
+  await deps.pasPagina(clientId, pageId, { titel, slug: maakSlug(titel), feiten });
+  let feitenOpgeslagen = true;
+  try {
+    await deps.werkFeitenBij({ page_id: pageId, titel, feiten });
+  } catch (err) {
+    feitenOpgeslagen = false;
+    console.error('Feiten van ideeblog niet bijgewerkt:', err.message);
+  }
+  try {
+    await deps.stuurMelding(MELDING_CHAT, '<b>Ideeblog gewijzigd door de klant</b> (' + String(naam).replace(/[&<>]/g, '') + ')\n\n' + String(titel).replace(/[&<>]/g, '') + (feitenOpgeslagen ? '' : '\n\nLet op: de feiten in de n8n tabel konden niet worden bijgewerkt.'));
+  } catch (err) { console.error('Melding wijziging mislukt:', err.message); }
+  return { ok: true, feitenOpgeslagen };
+}
+
+async function trekIn(clientId, naam, pageId, deps) {
+  const huidig = await deps.leesIdeeblog(clientId, pageId);
+  if (!huidig || !huidig.gepland) return { ok: false, fout: 'Dit idee kan niet meer ingetrokken worden. De blog is al in de maak of klaar.' };
+  await deps.archiveerPagina(clientId, pageId);
+  try { await deps.verwijderFeiten(pageId); } catch (err) { console.error('Feiten van ideeblog niet verwijderd:', err.message); }
+  try {
+    await deps.stuurMelding(MELDING_CHAT, '<b>Ideeblog ingetrokken door de klant</b> (' + String(naam).replace(/[&<>]/g, '') + ')\n\n' + String(huidig.item.titel).replace(/[&<>]/g, ''));
+  } catch (err) { console.error('Melding intrekken mislukt:', err.message); }
+  return { ok: true };
+}
+
 function meldingTekst(naam, titel, hoofdkeyword, idee, uitkomst, feitenOpgeslagen) {
   const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const regelsTekst = [
@@ -144,6 +197,32 @@ function echteDeps(notionService, workflowGegevensService, fetchFn = fetch) {
       const res = await fetchFn(`${N8N_BASE_URL}/webhook/${pad}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10000) });
       if (!res.ok) throw new Error('n8n webhook gaf ' + res.status);
     },
+    statusGepland: 'Gepland',
+    leesIdeeblog: (id, pageId) => notionService.leesIdeeblog(id, pageId),
+    pasPagina: (id, pageId, data) => notionService.updateIdeeblog(id, pageId, data),
+    archiveerPagina: (id, pageId) => notionService.archiveerIdeeblog(id, pageId),
+    werkFeitenBij: async ({ page_id, titel, feiten }) => {
+      const key = process.env.N8N_API_KEY;
+      if (!key) throw new Error('N8N_API_KEY is niet gezet');
+      const res = await fetchFn(`${N8N_BASE_URL}/api/v1/data-tables/${FEITEN_TABEL_ID}/rows/update`, {
+        method: 'PATCH',
+        headers: { 'X-N8N-API-KEY': key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filter: { type: 'and', filters: [{ columnName: 'page_id', condition: 'eq', value: page_id }] }, data: { titel, feiten }, returnData: false }),
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) throw new Error('n8n tabel gaf ' + res.status);
+    },
+    verwijderFeiten: async (pageId) => {
+      const key = process.env.N8N_API_KEY;
+      if (!key) throw new Error('N8N_API_KEY is niet gezet');
+      const filter = encodeURIComponent(JSON.stringify({ type: 'and', filters: [{ columnName: 'page_id', condition: 'eq', value: pageId }] }));
+      const res = await fetchFn(`${N8N_BASE_URL}/api/v1/data-tables/${FEITEN_TABEL_ID}/rows/delete?filter=${filter}`, {
+        method: 'DELETE',
+        headers: { 'X-N8N-API-KEY': key },
+        signal: AbortSignal.timeout(15000)
+      });
+      if (!res.ok) throw new Error('n8n tabel gaf ' + res.status);
+    },
     stuurMelding: async (chatId, message) => {
       await fetchFn(`${N8N_BASE_URL}/webhook/stuur-telegram`, {
         method: 'POST',
@@ -155,4 +234,4 @@ function echteDeps(notionService, workflowGegevensService, fetchFn = fetch) {
   };
 }
 
-module.exports = { dagen, controle, maak, instellingenUitRij, vroegsteDatum, maakSlug, afgeleidKeyword, echteDeps };
+module.exports = { lijst, wijzig, trekIn, dagen, controle, maak, instellingenUitRij, vroegsteDatum, maakSlug, afgeleidKeyword, echteDeps };

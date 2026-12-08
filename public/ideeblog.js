@@ -273,6 +273,7 @@
     try {
       const uitkomst = await post('/ideeblog', invoer());
       if (!uitkomst.ok) { controle = uitkomst; bezig = false; teken(false); return; }
+      laadMijn();
       st.klaar = true;
       st.klaarDatum = uitkomst.datum || st.datum;
       bezig = false;
@@ -302,6 +303,66 @@
     else { const t = el('ibTegoed'); if (t) t.textContent = tegoedTekst(); }
   }
 
+
+  // Mijn ideeën: eigen ideeblogs. Wat nog op Gepland staat kan de klant wijzigen of intrekken.
+  let mijn = [];
+  let mijnFout = '';
+  let bewerk = ''; // id van het idee dat nu wordt bewerkt
+  let intrek = ''; // id waarvoor om bevestiging wordt gevraagd
+  const STATUS_TEKST = { Gepland: 'Gepland', 'In generatie': 'Wordt geschreven', 'Ter review': 'Wacht op jouw controle', Goedgekeurd: 'Goedgekeurd', Afgewezen: 'Wordt aangepast', Gepubliceerd: 'Live', Fout: 'Gaat niet goed, wij kijken mee' };
+  function tekenMijn() {
+    const doel = el('ibMijn');
+    if (!doel) return;
+    if (mijnFout) { doel.innerHTML = '<div class="ib-voet">' + esc(mijnFout) + '</div>'; return; }
+    if (!mijn.length) { doel.innerHTML = ''; return; }
+    const rijen = mijn.map((i) => {
+      const status = STATUS_TEKST[i.status] || i.status;
+      const dag = i.datum ? ' · ' + esc(datumLang(i.datum)) : '';
+      if (bewerk === i.id) {
+        return '<div class="ib-mijn-rij" data-id="' + esc(i.id) + '"><label class="ib-label">Onderwerp</label><input type="text" class="ib-invoer" id="ibMijnTitel" value="' + esc(i.titel) + '">' +
+          '<label class="ib-label">Feiten</label><textarea class="ib-invoer" id="ibMijnFeiten" rows="8">' + esc(i.feiten) + '</textarea>' +
+          '<div id="ibMijnFout" class="ib-voet"></div>' +
+          '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" data-mijn="opslaan">Opslaan</button><button type="button" class="ib-licht" data-mijn="annuleer">Annuleren</button></div></div>';
+      }
+      let acties = '';
+      if (i.kanWijzigen) {
+        acties = intrek === i.id
+          ? '<span>Zeker weten? De blog wordt dan niet geschreven.</span> <button type="button" class="ib-licht" data-mijn="intrek-ja" data-id="' + esc(i.id) + '">Ja, intrekken</button> <button type="button" class="ib-licht" data-mijn="intrek-nee">Nee</button>'
+          : '<button type="button" class="ib-licht" data-mijn="wijzig" data-id="' + esc(i.id) + '">Wijzigen</button> <button type="button" class="ib-licht" data-mijn="intrek" data-id="' + esc(i.id) + '">Intrekken</button>';
+      }
+      return '<div class="ib-mijn-rij" data-id="' + esc(i.id) + '"><b>' + esc(i.titel) + '</b><span> ' + esc(status) + dag + '</span><div>' + acties + '</div></div>';
+    }).join('');
+    doel.innerHTML = '<div class="ib-verder-kop">Mijn ideeën</div>' + rijen + '<hr>';
+    doel.querySelectorAll('[data-mijn]').forEach((b) => b.addEventListener('click', () => mijnActie(b.dataset.mijn, b.dataset.id)));
+  }
+  async function laadMijn() {
+    try { mijn = (await api('/ideeblog/mijn')).ideeen || []; mijnFout = ''; } catch (err) { mijn = []; mijnFout = ''; }
+    tekenMijn();
+  }
+  async function mijnActie(wat, id) {
+    if (wat === 'wijzig') { bewerk = id; intrek = ''; tekenMijn(); return; }
+    if (wat === 'annuleer') { bewerk = ''; tekenMijn(); return; }
+    if (wat === 'intrek') { intrek = id; bewerk = ''; tekenMijn(); return; }
+    if (wat === 'intrek-nee') { intrek = ''; tekenMijn(); return; }
+    try {
+      if (wat === 'intrek-ja') {
+        await api('/ideeblog/' + encodeURIComponent(id), { method: 'DELETE' });
+        intrek = '';
+      } else if (wat === 'opslaan') {
+        const rij = el('ibMijnTitel').closest('[data-id]');
+        await api('/ideeblog/' + encodeURIComponent(rij.dataset.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titel: el('ibMijnTitel').value, feiten: el('ibMijnFeiten').value }) });
+        bewerk = '';
+      }
+    } catch (err) {
+      const f = el('ibMijnFout');
+      if (f) f.textContent = err.message; else mijnFout = err.message;
+      tekenMijn();
+      return;
+    }
+    await laadMijn();
+    laad();
+  }
+
   // Dezelfde opzet als AI zichtbaarheid: gradient achtergrond, een gewone kop en de inhoud als hoofdstuk.
   function bouwPagina() {
     const wortel = el('ideeblogInhoud');
@@ -310,7 +371,7 @@
     const tab = el('ideeblogTab');
     if (tab) tab.classList.add('v-tab');
     const kop = V.kop({ titel: 'Bloggenerator', tekst: 'Schrijf zelf een extra blog, naast de blogs die wij al plannen. Jouw feiten staan centraal en wij verzinnen niets bij.', acties: '<span id="ibTegoedChip"></span>' });
-    wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div id="ibRoot" class="ib-root"></div>' }) });
+    wortel.innerHTML = V.wereld({ kop, hoofdstukken: V.hoofdstuk({ nr: 1, eyebrow: 'Jouw eigen blog', titel: 'In vijf stappen een blog laten schrijven', inhoud: '<div id="ibMijn"></div><div id="ibRoot" class="ib-root"></div>' }) });
     if (V.activeer) V.activeer(wortel.querySelector('[data-v-wereld]'));
   }
 
@@ -332,5 +393,6 @@
     bouwPagina();
     if (el('ibRoot') && !el('ibRoot').children.length) teken(false);
     laad();
+    laadMijn();
   };
 })();

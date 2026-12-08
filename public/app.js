@@ -1144,7 +1144,8 @@ function closeIdeaModal() {
   document.getElementById('ideaModal')?.classList.add('hidden');
 }
 
-document.getElementById('newIdeaBtn')?.addEventListener('click', openIdeaModal);
+// Ideeën gaan via de Bloggenerator: daar worden feiten, dag en tegoed gecontroleerd.
+document.getElementById('newIdeaBtn')?.addEventListener('click', () => window.switchTab('ideeblog'));
 document.getElementById('ideaCancelBtn')?.addEventListener('click', closeIdeaModal);
 document.getElementById('ideaModal')?.addEventListener('mousedown', (e) => {
   if (e.target.id === 'ideaModal') closeIdeaModal();

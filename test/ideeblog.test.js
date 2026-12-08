@@ -108,3 +108,69 @@ test('maak: een andere dag dan vandaag start de generatie niet', async () => {
   assert.strictEqual(gestart, false);
   assert.strictEqual(uit.direct, false);
 });
+
+// Mijn ideeën: lijst, wijzigen en intrekken
+const LANG = 'De kerstvakantie loopt van 18 december tot en met 3 januari. Een gezinskamer voor vier personen kost ongeveer 45 euro per persoon per nacht en heeft een eigen badkamer.';
+
+function mijnDeps(status, extra) {
+  const log = { meldingen: [] };
+  const d = Object.assign({
+    statusGepland: 'Gepland',
+    lijstBlogs: async () => [
+      { id: 'a', titel: 'Eigen idee', status, vanKlant: true, publicatiedatum: '2026-12-10', opmerkingenKlant: LANG },
+      { id: 'b', titel: 'Onze blog', status: 'Gepland', vanKlant: false, publicatiedatum: '2026-12-11', opmerkingenKlant: '' }
+    ],
+    zoekRij: async () => null,
+    leesIdeeblog: async () => ({ item: { id: 'a', titel: 'Eigen idee' }, gepland: status === 'Gepland' }),
+    pasPagina: async (id, pageId, data) => { log.pagina = { pageId, data }; },
+    werkFeitenBij: async (rij) => { log.feiten = rij; },
+    archiveerPagina: async (id, pageId) => { log.archief = pageId; },
+    verwijderFeiten: async (pageId) => { log.verwijderd = pageId; },
+    stuurMelding: async (chat, tekst) => { log.meldingen.push(tekst); }
+  }, extra);
+  return { d, log };
+}
+
+test('lijst toont alleen eigen ideeën en feiten alleen bij wijzigbare', async () => {
+  const gepland = await ideeblog.lijst('c', mijnDeps('Gepland').d);
+  assert.strictEqual(gepland.length, 1);
+  assert.strictEqual(gepland[0].kanWijzigen, true);
+  assert.ok(gepland[0].feiten.includes('45 euro'));
+  const klaar = await ideeblog.lijst('c', mijnDeps('Ter review').d);
+  assert.strictEqual(klaar[0].kanWijzigen, false);
+  assert.strictEqual(klaar[0].feiten, '');
+});
+
+test('wijzigen werkt Notion en de n8n tabel bij en meldt het', async () => {
+  const { d, log } = mijnDeps('Gepland');
+  const res = await ideeblog.wijzig('c', 'Roots', 'a', { titel: 'Nieuw onderwerp', feiten: LANG }, d);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(log.pagina.pageId, 'a');
+  assert.strictEqual(log.pagina.data.slug, 'nieuw-onderwerp');
+  assert.strictEqual(log.feiten.page_id, 'a');
+  assert.strictEqual(log.meldingen.length, 1);
+});
+
+test('wijzigen en intrekken mag niet meer als de blog al in de maak is', async () => {
+  const { d, log } = mijnDeps('In generatie');
+  const w = await ideeblog.wijzig('c', 'Roots', 'a', { titel: 'Nieuw', feiten: LANG }, d);
+  assert.strictEqual(w.ok, false);
+  const t = await ideeblog.trekIn('c', 'Roots', 'a', d);
+  assert.strictEqual(t.ok, false);
+  assert.strictEqual(log.pagina, undefined);
+  assert.strictEqual(log.archief, undefined);
+});
+
+test('wijzigen met te weinig feiten wordt geweigerd', async () => {
+  const { d, log } = mijnDeps('Gepland');
+  const res = await ideeblog.wijzig('c', 'Roots', 'a', { titel: 'Nieuw', feiten: 'kort' }, d);
+  assert.strictEqual(res.ok, false);
+  assert.strictEqual(log.pagina, undefined);
+});
+
+test('intrekken archiveert de pagina en verwijdert de feiten, ook als de tabel faalt', async () => {
+  const { d, log } = mijnDeps('Gepland', { verwijderFeiten: async () => { throw new Error('tabel weg'); } });
+  const res = await ideeblog.trekIn('c', 'Roots', 'a', d);
+  assert.strictEqual(res.ok, true);
+  assert.strictEqual(log.archief, 'a');
+});
