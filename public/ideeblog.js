@@ -310,29 +310,46 @@
   let bewerk = ''; // id van het idee dat nu wordt bewerkt
   let intrek = ''; // id waarvoor om bevestiging wordt gevraagd
   const STATUS_TEKST = { Gepland: 'Gepland', 'In generatie': 'Wordt geschreven', 'Ter review': 'Wacht op jouw controle', Goedgekeurd: 'Goedgekeurd', Afgewezen: 'Wordt aangepast', Gepubliceerd: 'Live', Fout: 'Gaat niet goed, wij kijken mee' };
+  const MIJN_TOON = { Gepland: 'plan', 'In generatie': 'plan', 'Ter review': 'let-op', Goedgekeurd: 'goed', Afgewezen: 'fout', Gepubliceerd: 'goed', Fout: 'fout' };
+  function mijnDatumBlok(iso) {
+    const d = datumDelen(iso);
+    if (!d) return '<div class="p-ov-datum"><b>–</b><span>&nbsp;</span></div>';
+    return '<div class="p-ov-datum"><b>' + d.dag + '</b><span>' + esc(MAANDEN[d.maand].slice(0, 3)) + '</span></div>';
+  }
+  function mijnRij(i) {
+    const status = STATUS_TEKST[i.status] || i.status;
+    const pil = '<span class="p-pil p-pil-' + (MIJN_TOON[i.status] || 'neutraal') + '">' + esc(status) + '</span>';
+    const dag = i.datum ? '<span class="p-ov-tag">Schrijfdag: ' + esc(datumLang(i.datum)) + '</span>' : '';
+    let acties = '';
+    if (i.kanWijzigen) {
+      acties = '<button type="button" class="ib-klein" data-mijn="wijzig" data-id="' + esc(i.id) + '">Wijzigen</button>' +
+        '<button type="button" class="ib-klein ib-klein-gevaar" data-mijn="intrek" data-id="' + esc(i.id) + '">Intrekken</button>';
+    }
+    let uitklap = '';
+    if (bewerk === i.id) {
+      uitklap = '<div class="ib-mijn-paneel">' +
+        '<label class="ib-mijn-label" for="ibMijnTitel">Waar gaat de blog over?</label>' +
+        '<input type="text" class="ib-veld" id="ibMijnTitel" value="' + esc(i.titel) + '">' +
+        '<label class="ib-mijn-label" for="ibMijnFeiten">Wat moet erin staan?</label>' +
+        '<textarea class="ib-veld" id="ibMijnFeiten" rows="7">' + esc(i.feiten) + '</textarea>' +
+        '<div id="ibMijnFout" class="ib-melding fout" hidden></div>' +
+        '<div class="ib-mijn-knoppen"><button type="button" class="ib-hoofd" data-mijn="opslaan">Opslaan</button><button type="button" class="ib-licht" data-mijn="annuleer">Annuleren</button></div></div>';
+    } else if (intrek === i.id) {
+      uitklap = '<div class="ib-mijn-paneel ib-mijn-bevestig"><span>Zeker weten? De blog wordt dan niet geschreven.</span>' +
+        '<div class="ib-mijn-knoppen"><button type="button" class="ib-klein ib-klein-gevaar" data-mijn="intrek-ja" data-id="' + esc(i.id) + '">Ja, intrekken</button><button type="button" class="ib-klein" data-mijn="intrek-nee">Nee, laten staan</button></div></div>';
+    }
+    return '<div class="ib-mijn-item' + (bewerk === i.id || intrek === i.id ? ' open' : '') + '" data-id="' + esc(i.id) + '">' +
+      '<div class="ib-mijn-rij">' + mijnDatumBlok(i.datum) +
+      '<div class="p-bl-rij-tekst"><div class="p-bl-rij-titel">' + esc(i.titel) + '</div><div class="p-ov-rij-meta">' + pil + dag + '</div></div>' +
+      '<div class="ib-mijn-acties">' + acties + '</div></div>' + uitklap + '</div>';
+  }
   function tekenMijn() {
     const doel = el('ibMijn');
     if (!doel) return;
-    if (mijnFout) { doel.innerHTML = '<div class="ib-voet">' + esc(mijnFout) + '</div>'; return; }
+    if (mijnFout) { doel.innerHTML = '<div class="ib-melding fout">' + esc(mijnFout) + '</div>'; return; }
     if (!mijn.length) { doel.innerHTML = ''; return; }
-    const rijen = mijn.map((i) => {
-      const status = STATUS_TEKST[i.status] || i.status;
-      const dag = i.datum ? ' · ' + esc(datumLang(i.datum)) : '';
-      if (bewerk === i.id) {
-        return '<div class="ib-mijn-rij" data-id="' + esc(i.id) + '"><label class="ib-label">Onderwerp</label><input type="text" class="ib-invoer" id="ibMijnTitel" value="' + esc(i.titel) + '">' +
-          '<label class="ib-label">Feiten</label><textarea class="ib-invoer" id="ibMijnFeiten" rows="8">' + esc(i.feiten) + '</textarea>' +
-          '<div id="ibMijnFout" class="ib-voet"></div>' +
-          '<div class="ib-acties" style="justify-content:flex-start"><button type="button" class="ib-hoofd" data-mijn="opslaan">Opslaan</button><button type="button" class="ib-licht" data-mijn="annuleer">Annuleren</button></div></div>';
-      }
-      let acties = '';
-      if (i.kanWijzigen) {
-        acties = intrek === i.id
-          ? '<span>Zeker weten? De blog wordt dan niet geschreven.</span> <button type="button" class="ib-licht" data-mijn="intrek-ja" data-id="' + esc(i.id) + '">Ja, intrekken</button> <button type="button" class="ib-licht" data-mijn="intrek-nee">Nee</button>'
-          : '<button type="button" class="ib-licht" data-mijn="wijzig" data-id="' + esc(i.id) + '">Wijzigen</button> <button type="button" class="ib-licht" data-mijn="intrek" data-id="' + esc(i.id) + '">Intrekken</button>';
-      }
-      return '<div class="ib-mijn-rij" data-id="' + esc(i.id) + '"><b>' + esc(i.titel) + '</b><span> ' + esc(status) + dag + '</span><div>' + acties + '</div></div>';
-    }).join('');
-    doel.innerHTML = '<div class="ib-verder-kop">Mijn ideeën</div>' + rijen + '<hr>';
+    doel.innerHTML = '<div class="ib-mijn-kop"><h3>Mijn ideeën</h3><span>' + mijn.length + (mijn.length === 1 ? ' idee' : ' ideeën') + '</span></div>' +
+      '<div class="p-bl-lijst ib-mijn-lijst">' + mijn.map(mijnRij).join('') + '</div>';
     doel.querySelectorAll('[data-mijn]').forEach((b) => b.addEventListener('click', () => mijnActie(b.dataset.mijn, b.dataset.id)));
   }
   async function laadMijn() {
@@ -348,6 +365,7 @@
       if (wat === 'intrek-ja') {
         await api('/ideeblog/' + encodeURIComponent(id), { method: 'DELETE' });
         intrek = '';
+        if (st.klaar) { Object.assign(st, leegIdee()); controle = null; teken(); }
       } else if (wat === 'opslaan') {
         const rij = el('ibMijnTitel').closest('[data-id]');
         await api('/ideeblog/' + encodeURIComponent(rij.dataset.id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titel: el('ibMijnTitel').value, feiten: el('ibMijnFeiten').value }) });
@@ -355,7 +373,7 @@
       }
     } catch (err) {
       const f = el('ibMijnFout');
-      if (f) f.textContent = err.message; else mijnFout = err.message;
+      if (f) { f.textContent = err.message; f.hidden = false; } else mijnFout = err.message;
       tekenMijn();
       return;
     }

@@ -1335,3 +1335,26 @@ textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14
 .pv-vd-geen { background: #c9ccd9; }
 
 .pv-zwtop { margin-top: 20px; }
+
+/* Mijn ideeën in de Bloggenerator: dezelfde rijen als de bloglijst */
+#ibMijn { margin-bottom: 28px; }
+.ib-mijn-kop { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.ib-mijn-kop h3 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+.ib-mijn-kop span { font-size: 13px; color: var(--p-tekst-zacht); }
+.ib-mijn-lijst { padding: 6px 14px; }
+.ib-mijn-item { border-bottom: 1px solid var(--border); }
+.ib-mijn-item:last-child { border-bottom: 0; }
+.ib-mijn-rij { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; }
+.ib-mijn-acties { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.ib-klein { background: #fff; color: var(--p-tekst); border: 1px solid var(--p-rand-sterk); border-radius: 8px; height: 34px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ib-klein:hover { background: var(--p-vlak-2); }
+.ib-klein-gevaar { color: var(--p-fout); }
+.ib-mijn-paneel { display: flex; flex-direction: column; gap: 10px; background: var(--p-vlak-2); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin: 0 0 14px; }
+.ib-mijn-paneel .ib-veld { font-size: 15px; padding: 11px 13px; }
+.ib-mijn-paneel textarea.ib-veld { min-height: 140px; }
+.ib-mijn-label { font-size: 13px; font-weight: 600; color: var(--p-tekst); }
+.ib-mijn-knoppen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.ib-mijn-paneel .ib-hoofd, .ib-mijn-paneel .ib-licht { padding: 10px 20px; font-size: 14px; }
+.ib-mijn-bevestig { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; font-size: 14px; }
+.ib-melding[hidden] { display: none; }
+@media (max-width: 700px) { .ib-mijn-rij { grid-template-columns: 52px minmax(0, 1fr); } .ib-mijn-acties { grid-column: 1 / -1; justify-content: flex-start; } }
