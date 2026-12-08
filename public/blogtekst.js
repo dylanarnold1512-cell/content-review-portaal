@@ -37,6 +37,7 @@
           <button class="btn btn-approve" id="btOpslaan" type="button">Opslaan</button>
           <button class="btn" id="btAnnuleer" type="button">Annuleren</button>
         </div>
+        ${/data-vast=/.test(data.html) ? '<p class="bt-uitleg">De grijze blokken zijn vaste onderdelen van je website, zoals het contactblok. Die blijven precies zoals ze zijn.</p>' : ''}
         <p class="bt-uitleg">Je aanpassing wordt direct in je blog gezet. Daarna kun je de blog goedkeuren.</p>
       </div>`;
     const tekst = document.getElementById('btTekst');
