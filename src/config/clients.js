@@ -302,6 +302,45 @@ const clients = [
       planned: 'Gepland',
       generating: 'In generatie'
     }
+  },
+  {
+    id: 'certo-kyc',
+    naam: 'Certo KYC',
+    producten: 'Blogr.',
+    notionTokenEnv: 'NOTION_TOKEN_CERTO',
+    performanceV2: true,
+    databaseId: '42fde069ee1881b2b487c88f4c6ee7c2', // "Certo KYC Content Planning"
+    // Shared klant met Blogr., website in Sanity (geen WordPress). Dylan is de reviewer (logt in met
+    // PORTAL_PASSWORD_CERTO) tot de eerste blog gecontroleerd is, daarna krijgt Romano de reviewlink via
+    // notification_email in de Clients tabel.
+    reviewEnabled: true,
+    ideaEnrichmentEnabled: false,
+    loginPasswordEnv: 'PORTAL_PASSWORD_CERTO',
+    fields: {
+      title: 'Titel',
+      status: 'Status',
+      category: 'Cluster',
+      publishDate: 'Publicatiedatum',
+      customerNotes: 'Opmerkingen',
+      wordpressPostId: 'WP post ID',
+      liveUrl: 'Live URL',
+      mainKeyword: 'Hoofdkeyword',
+      secondaryKeywords: 'Secundaire keywords',
+      searchIntent: 'Zoekintentie',
+      cluster: 'Cluster',
+      seoTitle: 'SEO Meta Title',
+      seoDescription: 'SEO Meta Description',
+      slug: 'Slug'
+    },
+    statusValues: {
+      review: 'Ter review',
+      approved: 'Goedgekeurd',
+      rejected: 'Afgewezen',
+      published: 'Gepubliceerd',
+      idea: 'Idee',
+      planned: 'Gepland',
+      generating: 'In generatie'
+    }
   }
 ];
 
