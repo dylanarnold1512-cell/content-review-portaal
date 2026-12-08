@@ -734,7 +734,7 @@ async function renderDetail() {
     actionsBlock = `
       <div class="actions">
         <button class="btn btn-approve" id="approveBtn">Goedkeuren</button>
-        <button class="btn btn-reject" id="rejectToggle">Afwijzen met feedback</button>
+        ${item.vanKlant ? '' : '<button class="btn btn-reject" id="rejectToggle">Afwijzen met feedback</button>'}
       </div>
       <p class="goedkeur-uitleg" id="goedkeurUitleg"></p>
       <div class="reject-box" id="rejectBox">
@@ -767,12 +767,14 @@ async function renderDetail() {
     <div id="publicatieBlok"></div>
     ${feedbackBlock}
     ${strategyBlock}
+    <div id="tekstBlok"></div>
     <div class="content-body">${item.contentHtml || geenTekstBericht(item)}</div>
     ${actionsBlock}
   `;
 
   if (window.Goedkeuren) window.Goedkeuren.toon(item, () => api(`/${state.clientId}/items/${item.id}`));
   if (window.Publiceren) window.Publiceren.vulDetail(item, state);
+  if (window.BlogTekst) window.BlogTekst.toon(item, api, `/${state.clientId}/items/${item.id}`, () => renderDetail());
 
   const approveBtn = document.getElementById('approveBtn');
   if (approveBtn) {

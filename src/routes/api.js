@@ -12,6 +12,7 @@ const rapportenService = require('../services/rapporten');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const beeldbankService = require('../services/beeldbank');
 const ideeblogService = require('../services/ideeblog');
+const blogTekstService = require('../services/blogTekst');
 const publicerenService = require('../services/publiceren');
 const publicatieMoment = require('../services/publicatieMoment');
 const documentTekst = require('../services/documentTekst');
@@ -274,9 +275,46 @@ router.get('/:clientId/items/:pageId', requireLogin, async (req, res) => {
     const sv = getClient(req.params.clientId).statusValues || {};
     if (sv.review && item.status === sv.review) item.liveNaGoedkeuren = await liveNaGoedkeuren(req.params.clientId);
     else if (sv.approved && item.status === sv.approved) item.liveNaGoedkeuren = await liveNaGoedkeuren(req.params.clientId, item.laatstGewijzigd);
+    item.kanTekstAanpassen = blogTekstService.magTekstAanpassen(item, getClient(req.params.clientId));
     res.json(item);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// Klant past de tekst van zijn eigen ideeblog aan. WordPress is de bron, Notion wordt daarna bijgewerkt.
+async function tekstToegestaan(req, res) {
+  const config = getClient(req.params.clientId);
+  const item = await notionService.getItemDetail(req.params.clientId, req.params.pageId);
+  if (!blogTekstService.magTekstAanpassen(item, config)) {
+    res.status(403).json({ error: 'Deze blog kan niet meer worden aangepast.' });
+    return null;
+  }
+  return { config, item };
+}
+
+router.get('/:clientId/items/:pageId/tekst', requireLogin, async (req, res) => {
+  try {
+    const t = await tekstToegestaan(req, res);
+    if (!t) return;
+    const uit = await blogTekstService.ophalen(t.config.naam, t.item.wordpressPostId);
+    res.json({ titel: uit.titel, html: uit.html });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+router.put('/:clientId/items/:pageId/tekst', requireLogin, async (req, res) => {
+  try {
+    const t = await tekstToegestaan(req, res);
+    if (!t) return;
+    const b = req.body || {};
+    const html = String(b.html || '').slice(0, 60000);
+    const uit = await blogTekstService.opslaan(t.config.naam, t.item.wordpressPostId, String(b.titel || '').slice(0, 300), html);
+    await notionService.vervangBlogInhoud(req.params.clientId, req.params.pageId, { titel: uit.titel, blokken: blogTekstService.htmlNaarBlokken(uit.html) });
+    res.json({ ok: true, titel: uit.titel });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
   }
 });
 
