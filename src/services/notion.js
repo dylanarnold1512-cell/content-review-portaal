@@ -374,6 +374,41 @@ async function createIdeeblog(clientId, { titel, hoofdkeyword, slug, feiten, dat
   return { id: page.id };
 }
 
+// Een ideeblog dat nog op Gepland staat wijzigen of intrekken. De status wordt hier opnieuw uit Notion gelezen:
+// zodra de generatie is gestart (In generatie of verder) mag de klant niets meer veranderen.
+async function leesIdeeblog(clientId, pageId) {
+  const config = getClient(clientId);
+  const items = await listAllPages(clientId);
+  const item = items.find((it) => it.id === pageId);
+  if (!item) return null;
+  return { item, gepland: item.status === config.statusValues.planned && item.vanKlant === true };
+}
+
+async function updateIdeeblog(clientId, pageId, { titel, slug, feiten }) {
+  const config = getClient(clientId);
+  const notion = getNotionClient(clientId);
+  const rt = (t) => ({ rich_text: [{ text: { content: String(t || '').slice(0, 2000) } }] });
+  const properties = { [config.fields.title]: { title: [{ text: { content: String(titel || '').slice(0, 2000) } }] } };
+  if (config.fields.slug && slug) properties[config.fields.slug] = rt(slug);
+  if (config.fields.customerNotes) properties[config.fields.customerNotes] = rt(feiten);
+  await notion.pages.update({ page_id: pageId, properties });
+  // De tekst op de pagina vervangen we ook, zodat Notion dezelfde feiten laat zien als de generator gebruikt.
+  const oud = await notion.blocks.children.list({ block_id: pageId, page_size: 100 });
+  for (const blok of oud.results || []) await notion.blocks.delete({ block_id: blok.id });
+  const delen = [];
+  for (let i = 0; i < String(feiten || '').length; i += 1800) delen.push(String(feiten).slice(i, i + 1800));
+  const children = [
+    { object: 'block', type: 'callout', callout: { icon: { emoji: '💡' }, rich_text: [{ text: { content: 'Ideeblog van de klant. De blog wordt alleen op deze feiten geschreven.' } }] } },
+    ...delen.map((d) => ({ object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: d } }] } }))
+  ];
+  await notion.blocks.children.append({ block_id: pageId, children });
+}
+
+async function archiveerIdeeblog(clientId, pageId) {
+  const notion = getNotionClient(clientId);
+  await notion.pages.update({ page_id: pageId, archived: true });
+}
+
 async function telIdeeenDezeMaand(clientId) {
   const config = getClient(clientId);
   const maand = new Date().toISOString().slice(0, 7);
@@ -396,6 +431,9 @@ module.exports = {
   rejectItem,
   createIdea,
   createIdeeblog,
+  leesIdeeblog,
+  updateIdeeblog,
+  archiveerIdeeblog,
   listIdeaProposals,
   decideIdeaProposal,
   getPerformanceLog,
