@@ -41,6 +41,6 @@
   "fotoTip": "",
   "schermenMap": "schermen-certo-kyc",
   "zonderSchermen": [],
-  "demoSchermen": ["overzicht", "blogs", "google", "ai", "rapporten", "bloggenerator"],
+  "demoSchermen": ["overzicht", "blogs", "google", "ai", "rapporten", "bloggenerator", "publiceren", "kennisdocument", "merkprofiel"],
   "demoMap": "schermen-demo-certo"
 }
