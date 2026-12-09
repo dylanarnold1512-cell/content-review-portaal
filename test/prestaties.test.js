@@ -288,3 +288,18 @@ test('bouwPrestaties geeft overlap mee in totalen', () => {
   const r = bouwPrestaties({ overzicht, weken: [], blogs: [blog({ titel: 'A' }), blog({ titel: 'B' })] }, '2026-09-29');
   assert.equal(r.totalen.overlap, null);
 });
+
+test('Overlapcontrole telt ook Pagr. pagina\'s met zoekwoorden mee', () => {
+  const { bouwOverlap, paginasAlsBlogs } = require('../src/services/prestaties');
+  const zw = (q) => JSON.stringify([{ q, i: 40, c: 0, p: 9 }]);
+  const blogs = [{ titel: 'Badkamer renoveren in Haarlem', zoekwoorden: zw('badkamer verbouwen haarlem') }];
+  const paginas = paginasAlsBlogs([
+    { url: 'https://hirs.nl/badkamer-verbouwen-haarlem/', periode_type: '28d', zoekwoorden: zw('badkamer verbouwen haarlem') },
+    { url: 'https://hirs.nl/zonder/', periode_type: '28d', zoekwoorden: '' }
+  ]);
+  assert.equal(paginas.length, 1);
+  const o = bouwOverlap(blogs.concat(paginas), 'Hirs Installaties', null);
+  assert.equal(o.aantal, 1);
+  assert.equal(o.voorbeelden[0].blogs.length, 2);
+  assert.match(o.voorbeelden[0].blogs[1].titel, /^Pagina \/badkamer-verbouwen-haarlem/);
+});

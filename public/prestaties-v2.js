@@ -147,7 +147,7 @@ function pvOverlapTegel(o, V) {
   const stuks = (n) => `${n} ${n === 1 ? 'zoekwoord' : 'zoekwoorden'}`;
   const info = 'Wij controleren of meerdere blogs in Google voor dezelfde zoekopdracht worden getoond. Dan kunnen ze elkaar in de weg zitten. We tellen alleen zoekwoorden waarvoor elke blog minstens 10 keer is getoond, zonder zoekopdrachten op jullie bedrijfsnaam.';
   if (!o.aantal) {
-    return V.stat({ label: 'Overlapcontrole', info, waarde: 'Geen overlap', tekst: `Elk zoekwoord wordt door één blog bediend (${o.blogsGemeten} blogs gecontroleerd)`, extra: 'Nieuwe onderwerpen controleren wij vooraf op overlap met bestaande blogs.' });
+    return V.stat({ label: 'Overlapcontrole', info, waarde: 'Geen overlap', tekst: `Elk zoekwoord wordt door één blog of pagina bediend (${o.blogsGemeten} blogs en pagina\'s gecontroleerd)`, extra: 'Nieuwe onderwerpen controleren wij vooraf op overlap met bestaande blogs.' });
   }
   const voorbeelden = `<ul class="pv-overlap-lijst">${o.voorbeelden.map((v) => `<li><b>${pvEsc(v.zoekwoord)}</b><span class="pv-muted"> in ${v.blogs.length} blogs</span></li>`).join('')}</ul>`;
   return V.stat({
