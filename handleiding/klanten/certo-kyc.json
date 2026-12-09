@@ -1,0 +1,46 @@
+{
+  "klant": "Certo KYC",
+  "slug": "certo-kyc",
+  "email": "romano@startdock.nl",
+  "contact": "Romano",
+  "blogr": true,
+  "pagr": false,
+  "bloggenerator": true,
+  "beeldbank": false,
+  "strategie": {
+    "tempo": "In de eerste drie maanden komen er twaalf blogs, de eerste vier staan nu klaar ter review.",
+    "verdeling": "Operators en verhuurders",
+    "verdelingUitleg": "Eigenaren en compliance medewerkers van coworkings, serviced offices en virtual offices die cliëntenonderzoek moeten doen.",
+    "gebied": "Nederland",
+    "gebiedUitleg": "Gericht op de Nederlandse regels, zoals de Wwft. We kijken ook vooruit naar de Europese AMLR.",
+    "clusters": [
+      "Wwft en cliëntenonderzoek voor operators",
+      "KYC proces en dossier",
+      "UBO PEP sancties en adverse media",
+      "AMLR voorbereiding",
+      "Software kiezen",
+      "Toezicht en handhaving"
+    ],
+    "google": "blogs beantwoorden de vragen die operators echt stellen, zoals wanneer iets onder de Wwft valt. Elke blog hoort bij een onderwerp en verwijst naar de dienstpagina en naar verwante blogs.",
+    "ai": "korte antwoorden bovenaan, koppen als vraag, een vragenblok onderaan en gestructureerde data. Elke week meten we of ChatGPT en Gemini jullie noemen.",
+    "zakelijk": "de blogs zijn geschreven voor mensen die zelf verantwoordelijk zijn voor naleving: praktisch, feitelijk en zonder juridische beloftes.",
+    "niet": "Geen boetebedragen of cijfers zonder bron. Geen uitspraken over wat operators vaak of meestal doen. Geen concurrenten, geen superlatieven en geen juridisch advies. Per blog maximaal twee zakelijke voorwaarden."
+  },
+  "blogsPerMaand": 4,
+  "paginasPerMaand": 0,
+  "startBlogs": [
+    "Wanneer wordt een virtual office dienst domicilieverlening?",
+    "UBO register: wat betekent het voor jou als verhuurder van werkruimte?",
+    "Vestigingsadres, correspondentieadres en domicilieadres: wat is het verschil?",
+    "Virtual office aanbieden: de intakechecklist voor een nieuwe klant"
+  ],
+  "eersteBlog": "Wanneer wordt een virtual office dienst domicilieverlening?",
+  "volgendeBlogDatum": "22 dec",
+  "volgendeBlogTitel": "Postadres op de KvK inschrijving: waar let je als verhuurder op?",
+  "contactAdvertisr": "marc@advertisr.nl of dylan@advertisr.nl",
+  "fotoTip": "",
+  "schermenMap": "schermen-certo-kyc",
+  "zonderSchermen": [],
+  "demoSchermen": ["overzicht", "blogs", "google", "ai", "rapporten", "bloggenerator"],
+  "demoMap": "schermen-demo-certo"
+}

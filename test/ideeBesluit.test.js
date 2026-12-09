@@ -30,7 +30,7 @@ class NepClient {
 }
 const laad = Module._load;
 Module._load = function (naam, ...rest) { return naam === '@notionhq/client' ? { Client: NepClient } : laad.call(this, naam, ...rest); };
-for (const n of ['PPE', 'TBG', 'BASECAMP', 'HIRS', 'SCHUIJT', 'ROOTS']) process.env[`NOTION_TOKEN_${n}`] = 'test';
+for (const n of ['PPE', 'TBG', 'BASECAMP', 'HIRS', 'SCHUIJT', 'ROOTS', 'CERTO']) process.env[`NOTION_TOKEN_${n}`] = 'test';
 const notion = require('../src/services/notion');
 const { clients } = require('../src/config/clients');
 Module._load = laad;

@@ -43,7 +43,7 @@ process.env.N8N_BASE_URL = 'http://127.0.0.1:5999';
 const cfg = require(path.join(root, 'src/config/clients.js'));
 cfg.clients.push({
   id: d.SLUG, naam: d.NAAM, producten: 'Blogr.', notionTokenEnv: 'NOTION_TOKEN_DEMO', performanceV2: true, databaseId: 'demo',
-  reviewEnabled: true, performanceEnabled: true, ideaEnrichmentEnabled: false, merkprofiel: true, beeldbank: !!d.beeldRijen, aiZichtbaarheid: true, loginPasswordEnv: 'PORTAL_PASSWORD_DEMO',
+  reviewEnabled: true, performanceEnabled: true, ideaEnrichmentEnabled: !!d.ideeblog, merkprofiel: true, beeldbank: !!d.beeldRijen, aiZichtbaarheid: true, loginPasswordEnv: 'PORTAL_PASSWORD_DEMO',
   fields: { title: 'Titel', status: 'Status', category: 'Cluster', publishDate: 'Publicatiedatum', customerNotes: 'Opmerkingen', wordpressPostId: 'WP post ID', liveUrl: 'Live URL', mainKeyword: 'Hoofdkeyword', secondaryKeywords: 'Secundaire keywords', searchIntent: 'Zoekintentie', cluster: 'Cluster', seoTitle: 'SEO Meta Title', seoDescription: 'SEO Meta Description', slug: 'Slug' },
   statusValues: { review: 'Ter review', approved: 'Goedgekeurd', rejected: 'Afgewezen', published: 'Gepubliceerd', idea: 'Idee', planned: 'Gepland', generating: 'In generatie' }
 });

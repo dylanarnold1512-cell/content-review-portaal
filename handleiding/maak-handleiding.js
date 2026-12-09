@@ -21,7 +21,9 @@ const nummer = (n) => String(n).padStart(2, '0');
 function bouwHtml(c, wachtwoord) {
   const s = c.strategie ? 1 : 0;
   let html = fs.readFileSync(path.join(map, 'template.html'), 'utf8');
-  const flags = { blogr: Boolean(c.blogr), pagr: Boolean(c.pagr), strategie: Boolean(c.strategie) };
+  const flags = { blogr: Boolean(c.blogr), pagr: Boolean(c.pagr), strategie: Boolean(c.strategie), bloggenerator: Boolean(c.bloggenerator), geenbloggenerator: !c.bloggenerator, beeldbank: c.beeldbank !== false };
+  const bg = c.bloggenerator ? 1 : 0;
+  const start = Array.isArray(c.startBlogs) && c.startBlogs.length > 1 ? c.startBlogs : null;
   html = html.replace(/<!--if:(\w+)-->([\s\S]*?)<!--endif-->/g, (_, naam, inhoud) => (flags[naam] ? inhoud : ''));
   const productTitel = [c.blogr ? 'Blogr<span class="dot">.</span>' : '', c.pagr ? 'Pagr<span class="dot">.</span>' : ''].filter(Boolean).join('<br>');
   const waarden = {
@@ -38,7 +40,12 @@ function bouwHtml(c, wachtwoord) {
     wachtwoord: wachtwoord || '[vul het wachtwoord in]',
     productTitel,
     // Paginanummers: de voorpagina is 01, de strategie (indien aanwezig) 02. De pagina Publiceren is er alleen bij Blogr.
-    nrVragen: nummer(6 + s + (c.blogr ? 1 : 0)),
+    nrVragen: nummer(6 + s + (c.blogr ? 1 : 0) + bg),
+    pBlog: nummer(7 + s),
+    merkInleiding: c.beeldbank === false ? 'Twee onderdelen waarmee je de blogs persoonlijker en juister maakt.' : 'Drie onderdelen waarmee je de blogs en pagina\'s persoonlijker en juister maakt.',
+    eersteMailTekst: start ? `Daarin staan ${start.length} blogs klaar ter review, waaronder: ${start[0]}. Lees ze en keur ze goed, of geef feedback.` : `Daarin staat de eerste blog klaar: ${c.eersteBlog}. Lees hem en keur hem goed, of geef feedback.`,
+    beoordeelTitel: start ? `Beoordeel de eerste ${start.length} blogs` : 'Beoordeel je eerste blog',
+    beoordeelTekst: start ? 'Je krijgt hiervoor een aparte mail. Lees de blogs, keur ze goed of geef feedback. Zo weten we meteen of toon en inhoud kloppen. Neem hier rustig de tijd voor. Elke blog kost ongeveer tien minuten.' : 'Je krijgt hiervoor een aparte mail. Lees de blog, keur hem goed of geef feedback. Zo weten we meteen of toon en inhoud kloppen. Dit duurt ongeveer tien minuten.',
     p2: nummer(2 + s), p3: nummer(3 + s), p4: nummer(4 + s), p5: nummer(5 + s), p6: nummer(6 + s),
     fotoTip: c.fotoTip || 'projectfoto\'s van eigen werk werken het beste.',
     ...(c.strategie ? {
