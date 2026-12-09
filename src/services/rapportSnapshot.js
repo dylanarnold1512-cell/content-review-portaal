@@ -183,7 +183,32 @@ function bouwGedaan(effectRijen, verbeterRijen, faqRijen, maand) {
   };
 }
 
-function maakSnapshot({ maand, klantNaam, aiAan, prestatieData, samenvatting, prompts, metingen, conversieRijen, effectRijen, verbeterRijen, faqRijen, faqItems }, nu) {
+// Landingspagina's (Pagr.) in het maandrapport. lijst: live pagina's met Google cijfers van de laatste 28 dagen
+// (lp/meting verrijkMetMeting). Geeft null als er geen live pagina met meting is, zodat het hoofdstuk wegblijft.
+function bouwPaginas(lijst) {
+  const live = (lijst || []).filter((p) => p && p.stand === 'Live' && p.url);
+  const gemeten = live.filter((p) => p.google);
+  if (!gemeten.length) return null;
+  const som = (veld) => gemeten.reduce((t, p) => t + (num(p.google[veld]) || 0), 0);
+  const getoond = gemeten.filter((p) => (num(p.google.vertoningen) || 0) > 0);
+  return {
+    aantalLive: live.length,
+    gemeten: gemeten.length,
+    getoond: getoond.length,
+    paginaEen: getoond.filter((p) => num(p.google.positie) !== null && num(p.google.positie) <= 10).length,
+    vertoningen: som('vertoningen'),
+    vertoningenVorig: som('vorigeVertoningen'),
+    klikken: som('klikken'),
+    klikkenVorig: som('vorigeKlikken'),
+    top: gemeten
+      .slice()
+      .sort((a, b) => (num(b.google.vertoningen) || 0) - (num(a.google.vertoningen) || 0))
+      .slice(0, 8)
+      .map((p) => ({ titel: String(p.titel || ''), vertoningen: num(p.google.vertoningen) || 0, klikken: num(p.google.klikken) || 0, positie: num(p.google.positie) }))
+  };
+}
+
+function maakSnapshot({ maand, klantNaam, aiAan, prestatieData, samenvatting, prompts, metingen, conversieRijen, effectRijen, verbeterRijen, faqRijen, faqItems, paginaLijst }, nu) {
   return {
     versie: SNAPSHOT_VERSIE,
     vastgelegd: nu || new Date().toISOString(),
@@ -191,7 +216,8 @@ function maakSnapshot({ maand, klantNaam, aiAan, prestatieData, samenvatting, pr
     opbrengst: bouwOpbrengst(conversieRijen, maand, klantNaam),
     ai: aiAan ? bouwAiMaand(samenvatting, prompts, metingen, maand) : null,
     gedaan: bouwGedaan(effectRijen, verbeterRijen, faqRijen, maand),
-    effecten: bouwEffecten(effectRijen, verbeterRijen, maand, faqItems)
+    effecten: bouwEffecten(effectRijen, verbeterRijen, maand, faqItems),
+    paginas: bouwPaginas(paginaLijst)
   };
 }
 
@@ -200,7 +226,7 @@ async function tabel(tabelId, filters) {
 }
 
 // Haalt alles op voor een klant en maand. aiAan komt uit de portaalinstellingen van de klant.
-async function bouwSnapshot(klantNaam, maand, { aiAan } = {}) {
+async function bouwSnapshot(klantNaam, maand, { aiAan, paginaLijst } = {}) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(maand || ''))) throw new Error('Geef een maand op als 2026-10.');
   const opKlant = [{ columnName: 'client_name', condition: 'eq', value: klantNaam }];
   const opKlantAi = [{ columnName: 'klant', condition: 'eq', value: klantNaam }];
@@ -218,7 +244,7 @@ async function bouwSnapshot(klantNaam, maand, { aiAan } = {}) {
     tabel(TABELLEN.aiFaq, opKlantAi).catch(leeg)
   ]);
   const faqItems = aiAan ? await laadFaqItems(klantNaam, { maand, faqRijen }) : [];
-  return maakSnapshot({ maand, klantNaam, aiAan: Boolean(aiAan), prestatieData, samenvatting, prompts, metingen, conversieRijen, effectRijen, verbeterRijen, faqRijen, faqItems });
+  return maakSnapshot({ maand, klantNaam, aiAan: Boolean(aiAan), prestatieData, samenvatting, prompts, metingen, conversieRijen, effectRijen, verbeterRijen, faqRijen, faqItems, paginaLijst });
 }
 
-module.exports = { bouwSnapshot, maakSnapshot, bouwAiMaand, bouwOpbrengst, bouwGoogle, bouwGedaan, wekenVanReeks, vorigeMaand, SNAPSHOT_VERSIE, N8N_BASE_URL };
+module.exports = { bouwSnapshot, maakSnapshot, bouwPaginas, bouwAiMaand, bouwOpbrengst, bouwGoogle, bouwGedaan, wekenVanReeks, vorigeMaand, SNAPSHOT_VERSIE, N8N_BASE_URL };

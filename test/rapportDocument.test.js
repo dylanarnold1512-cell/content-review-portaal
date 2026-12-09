@@ -157,3 +157,11 @@ test('PDF met snapshot werkt', async () => {
   assert.strictEqual(buf.slice(0, 4).toString(), '%PDF');
   assert.ok(buf.length > 3000);
 });
+
+test('hoofdstuk Landingspagina\'s verschijnt alleen als het rapport pagina\'s heeft', () => {
+  const zonder = D.documentHtml(rapport, null, 'Hirs Installaties');
+  assert.ok(!/landingspagina/i.test(zonder));
+  const met = D.documentHtml({ ...rapport, paginas: { aantalLive: 3, gemeten: 3, getoond: 2, paginaEen: 1, vertoningen: 120, vertoningenVorig: 90, klikken: 5, klikkenVorig: 3, top: [{ titel: 'Loodgieter Haarlem', vertoningen: 100, klikken: 4, positie: 8.2 }] } }, null, 'Hirs Installaties');
+  assert.match(met, /landingspagina/i);
+  assert.match(met, /Loodgieter Haarlem/);
+});

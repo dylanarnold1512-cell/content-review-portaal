@@ -117,6 +117,8 @@ function bouwRapport(rij, effectRijen, verbeterRijen, conversieRijen, klantNaam)
     effecten: vast && vast.effecten ? vast.effecten : bouwEffecten(effectRijen, verbeterRijen, rij.maand),
     meting: vast ? (vast.opbrengst || null) : bouwMeting(conversieRijen, rij.maand, klantNaam),
     google: vast ? (vast.google || null) : null,
+    // Landingspagina's (Pagr.): alleen aanwezig bij klanten met Pagr. en Paginameting aan.
+    paginas: vast ? (vast.paginas || null) : null,
     // undefined: geen snapshot, het portaal gebruikt dan de live AI data. null: AI stond die maand niet aan.
     ai: vast ? (vast.ai || null) : undefined
   };

@@ -281,7 +281,20 @@ router.post('/rapporten/snapshot', async (req, res) => {
     const config = clients.find((c) => String(c.naam).trim().toLowerCase() === String(klant || '').trim().toLowerCase());
     if (!config) return res.status(404).json({ error: `Onbekende klant: ${klant}` });
     const settings = await settingsService.getClientSettings(config.id, config);
-    const snapshot = await require('../services/rapportSnapshot').bouwSnapshot(config.naam, maand, { aiAan: Boolean(settings.aiZichtbaarheid) });
+    // Pagr.: alleen voor klanten die Pagr. hebben en waarvoor de Paginameting aan staat. Lukt het ophalen niet, dan blijft het hoofdstuk weg.
+    let paginaLijst = null;
+    if (settings.pagr && settings.paginameting) {
+      try {
+        const lpNotion = require('../lp/notion');
+        const lpMeting = require('../lp/meting');
+        const { maakKlantLijst } = require('../lp/klantPaginas');
+        const lpPaginas = await lpNotion.listPages({ klant: config.id });
+        const google = await lpMeting.haalGoogle(config.id);
+        const leeg = lpMeting.leegMeting();
+        paginaLijst = lpMeting.verrijkMetMeting(maakKlantLijst(lpPaginas), google, leeg.ai, leeg.website);
+      } catch (e) { paginaLijst = null; }
+    }
+    const snapshot = await require('../services/rapportSnapshot').bouwSnapshot(config.naam, maand, { aiAan: Boolean(settings.aiZichtbaarheid), paginaLijst });
     res.json(snapshot);
   } catch (err) {
     res.status(500).json({ error: err.message });
