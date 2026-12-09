@@ -4,6 +4,7 @@
   let clientId = '';
   let dagen = [];
   let instellingen = {};
+  let voorbeelden = null; // per klant, van de server
   let tegoed = null; // { perWeek, gebruikt, over, magNu, reden, openTitel, volgendeWeek } van de server
   let laadFout = '';
   let controle = null; // uitkomst van de servercontrole bij stap 5, null = bezig of nog niet gedaan
@@ -13,13 +14,13 @@
   const GOED_WOORDEN = 60; // hieronder wordt de blog kort, daarboven is er genoeg om echt iets mee te schrijven
   // Vragen in stap 2. De antwoorden worden met hun vraag samengevoegd tot een feitentekst voor de schrijver.
   const VRAGEN = [
-    ['wat', 'Wat gebeurt er?', 'Wat is het, in je eigen woorden.', 'Bijvoorbeeld: Wij organiseren een open dag en er is een proeverij met lokale producten.', 3, true],
-    ['wanneer', 'Wanneer is het?', 'Data en tijden. Ook tot wanneer het kan.', 'Bijvoorbeeld: Van zaterdag 5 tot en met zondag 13 december. De proeverij is op zaterdag 12 december vanaf 16.00 uur.', 2, true],
-    ['waar', 'Waar is het?', 'Adres of plek. Is het bij jullie, schrijf dat dan kort op.', 'Bijvoorbeeld: Bij ons op locatie, in de grote zaal.', 2, false],
-    ['prijs', 'Wat kost het?', 'Prijzen of een indicatie. Is het gratis, zeg dat dan.', 'Bijvoorbeeld: Toegang vanaf 10 euro. De proeverij is gratis.', 2, false],
-    ['voor', 'Voor wie is het?', 'Wie mag of moet komen.', 'Bijvoorbeeld: Voor buurtbewoners, gezinnen en collega\'s.', 2, false],
-    ['bijzonder', 'Wat maakt het bijzonder?', 'Waarom komt iemand juist bij jullie?', 'Bijvoorbeeld: Wij zijn de enige in de buurt waar je dit kunt doen.', 2, false],
-    ['extra', 'Nog iets wat erin moet?', 'Een detail, een actie, iets wat gasten vaak vragen.', '', 2, false]
+    ['wat', 'Wat gebeurt er?', 'Wat is het, in je eigen woorden.', '', 3, true],
+    ['wanneer', 'Wanneer is het?', 'Data en tijden. Ook tot wanneer het kan.', '', 2, true],
+    ['waar', 'Waar is het?', 'Adres of plek. Is het bij jullie, schrijf dat dan kort op.', '', 2, false],
+    ['prijs', 'Wat kost het?', 'Prijzen of een indicatie. Is het gratis, zeg dat dan.', '', 2, false],
+    ['voor', 'Voor wie is het?', 'Wie mag of moet komen.', '', 2, false],
+    ['bijzonder', 'Wat maakt het bijzonder?', 'Waarom komt iemand juist bij jullie?', '', 2, false],
+    ['extra', 'Nog iets wat erin moet?', 'Een detail, een actie, iets wat klanten vaak vragen.', '', 2, false]
   ];  const NAMEN = ['Onderwerp', 'Feiten', 'Zoekwoord', 'Datum', 'Controle'];
   const leegIdee = () => ({ stap: 1, titel: '', feiten: '', velden: {}, zoekwoord: '', datum: '', klaar: false, klaarDatum: '' });
   const st = leegIdee();
@@ -29,9 +30,9 @@
   const DAGKOP = ['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'];
   const DAGNAMEN = ['zondag', 'maandag', 'dinsdag', 'woensdag', 'donderdag', 'vrijdag', 'zaterdag'];
   const TIPS = [
-    ['Hou het concreet', 'Een titel met een plaats, een product of een moment werkt het best. Bijvoorbeeld een actie, een evenement of een vraag die gasten vaak stellen.'],
+    ['Hou het concreet', 'Een titel met een plaats, een product of een moment werkt het best. Denk aan een vraag die klanten vaak stellen, een nieuwe dienst of een actie.'],
     ['Jouw feiten leiden', 'Alles wat je hier opschrijft komt in de blog. Wij verzinnen niets bij. Hoe meer details, hoe sterker en eigener de tekst.'],
-    ['Overslaan mag', 'Denk aan wat een gast in Google zou typen. Twijfel je, laat het leeg. Wij kiezen dan een zoekwoord met zoekvolume.'],
+    ['Overslaan mag', 'Denk aan wat een klant in Google zou typen. Twijfel je, laat het leeg. Wij kiezen dan een zoekwoord met zoekvolume.'],
     ['Waarom niet elke dag?', 'Blogs krijgen ruimte tussen elkaar, zodat ze elkaar niet verdringen in Google. Groene dagen zijn dagen waarop dat past.'],
     ['Nog aanpassen kan nu', 'Na het versturen schrijven wij de blog op de gekozen dag. Wil je daarna iets wijzigen, dan doe je dat tijdens de controle.']
   ];
@@ -57,8 +58,11 @@
   }
   function telWoorden(t) { return String(t || '').trim().split(/\s+/).filter(Boolean).length; }
   function aantalFeiten() { return Object.values(st.velden || {}).reduce((som, w) => som + telWoorden(w), 0); }
+  function vraagTitel(v) { return (voorbeelden && voorbeelden.vraagTitels && voorbeelden.vraagTitels[v[0]]) || v[1]; }
+  function vraagUitleg(v) { return (voorbeelden && voorbeelden.vraagUitleg && voorbeelden.vraagUitleg[v[0]]) || v[2]; }
+  function vraagVoorbeeld(v) { return (voorbeelden && voorbeelden.vragen && voorbeelden.vragen[v[0]]) || ''; }
   function samenstel() {
-    return VRAGEN.map((v) => ({ v, w: String((st.velden || {})[v[0]] || '').trim() })).filter((x) => x.w).map((x) => x.v[1].replace(/\?$/, '') + ': ' + x.w).join('\n');
+    return VRAGEN.map((v) => ({ v, w: String((st.velden || {})[v[0]] || '').trim() })).filter((x) => x.w).map((x) => vraagTitel(x.v).replace(/\?$/, '') + ': ' + x.w).join('\n');
   }
   function invoer() {
     return { titel: st.titel.trim(), feiten: st.feiten.trim(), hoofdkeyword: st.zoekwoord.trim(), gewenstDatum: st.datum };
@@ -156,12 +160,12 @@
     if (st.stap === 1) {
       return '<div class="ib-stapnr">Stap 1 van 5</div><h2>Waar gaat de blog over?</h2>' +
         '<label class="ib-uitleg" for="ibTitel">Een korte titel of onderwerp is genoeg.</label>' +
-        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="Bijvoorbeeld: een actie, een evenement of een vraag die gasten vaak stellen">';
+        '<input id="ibTitel" type="text" class="ib-veld" maxlength="200" value="' + esc(st.titel) + '" placeholder="' + esc((voorbeelden && voorbeelden.titel) || '') + '">';
     }
     if (st.stap === 2) {
-      const velden = VRAGEN.map((v) => '<div class="ib-vraag"><label class="ib-vraag-label" for="ibF_' + v[0] + '">' + v[1] + (v[5] ? '' : ' <span class="ib-opt">optioneel</span>') + '</label>' +
-        '<span class="ib-uitleg">' + v[2] + '</span>' +
-        '<textarea id="ibF_' + v[0] + '" data-veld="' + v[0] + '" class="ib-veld ib-veld-kort" rows="' + v[4] + '" maxlength="1500" placeholder="' + esc(v[3]) + '">' + esc((st.velden || {})[v[0]] || '') + '</textarea></div>').join('');
+      const velden = VRAGEN.map((v) => '<div class="ib-vraag"><label class="ib-vraag-label" for="ibF_' + v[0] + '">' + esc(vraagTitel(v)) + (v[5] ? '' : ' <span class="ib-opt">optioneel</span>') + '</label>' +
+        '<span class="ib-uitleg">' + esc(vraagUitleg(v)) + '</span>' +
+        '<textarea id="ibF_' + v[0] + '" data-veld="' + v[0] + '" class="ib-veld ib-veld-kort" rows="' + v[4] + '" maxlength="1500" placeholder="' + esc(vraagVoorbeeld(v)) + '">' + esc((st.velden || {})[v[0]] || '') + '</textarea></div>').join('');
       return '<div class="ib-stapnr">Stap 2 van 5</div><h2>Wat moet erin staan?</h2>' +
         '<p class="ib-uitleg">Wij schrijven alleen wat jij hier opschrijft en verzinnen niets bij. Hoe meer je invult, hoe sterker de blog wordt. Alleen de eerste twee vragen zijn verplicht.</p>' +
         velden + '<div><div class="ib-balk"><div id="ibBalk"></div></div><div class="ib-teller" id="ibTeller"></div></div>';
@@ -169,7 +173,7 @@
     if (st.stap === 3) {
       return '<div class="ib-stapnr">Stap 3 van 5, optioneel</div><h2>Waar zouden mensen op zoeken?</h2>' +
         '<label class="ib-uitleg" for="ibZoekwoord">Dit helpt de blog gevonden te worden in Google. Weet je het niet? Laat het leeg, dan kiezen wij.</label>' +
-        '<input id="ibZoekwoord" type="text" class="ib-veld" maxlength="100" value="' + esc(st.zoekwoord) + '" placeholder="Bijvoorbeeld: open dag in de buurt">';
+        '<input id="ibZoekwoord" type="text" class="ib-veld" maxlength="100" value="' + esc(st.zoekwoord) + '" placeholder="' + esc((voorbeelden && voorbeelden.zoekwoord) || '') + '">';
     }
     if (st.stap === 4) {
       return '<div class="ib-stapnr">Stap 4 van 5</div><h2>Op welke dag schrijven wij de blog?</h2>' +
@@ -291,6 +295,7 @@
       const data = await api('/ideeblog/dagen');
       dagen = data.dagen || [];
       instellingen = data.instellingen || {};
+      voorbeelden = data.voorbeelden || voorbeelden;
       tegoed = data.tegoed || null;
       laadFout = '';
     } catch (err) {
