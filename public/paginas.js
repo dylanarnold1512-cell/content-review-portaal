@@ -1,5 +1,5 @@
 // Landingspagina's in het klantportaal (Pagr.). De klant keurt niets goed: hij ziet in een agenda welke pagina's eraan komen,
-// wat live staat en hoe het scoort, en kan een idee aandragen. Sinds 26-10-2026 als agenda (paginas-agenda.js).
+// wat live staat en hoe het scoort, Sinds 26-10-2026 als agenda (paginas-agenda.js).
 (function () {
 
   function esc(t) {
@@ -78,15 +78,6 @@
     if (sluit) sluit.focus();
   }
 
-  function openIdee() {
-    const form = document.getElementById('paginaIdeeForm');
-    if (!form) return;
-    form.classList.remove('hidden');
-    form.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    const titel = document.getElementById('paginaIdeeTitel');
-    if (titel) titel.focus({ preventScroll: true });
-  }
-
   function bindAgenda() {
     const root = document.getElementById('paginasInhoud');
     if (!root || root.dataset.paGebonden) return;
@@ -96,7 +87,6 @@
       if (f) { pa.filter = f.getAttribute('data-pa-filter'); tekenAgenda(); const k = document.querySelector(`[data-pa-filter="${pa.filter}"]`); if (k) k.focus(); return; }
       const o = e.target.closest('[data-pa-open]');
       if (o) { openPaneel(o.getAttribute('data-pa-open'), o); return; }
-      if (e.target.closest('[data-pa-idee]')) openIdee();
     });
   }
 
@@ -117,28 +107,6 @@
     }
   }
 
-  function bindIdee() {
-    const knop = document.getElementById('paginaIdeeKnop');
-    const form = document.getElementById('paginaIdeeForm');
-    if (!knop || !form) return;
-    knop.addEventListener('click', () => { form.classList.toggle('hidden'); document.getElementById('paginaIdeeTitel').focus(); });
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const fout = document.getElementById('paginaIdeeFout');
-      const titel = document.getElementById('paginaIdeeTitel').value.trim();
-      const toelichting = document.getElementById('paginaIdeeToelichting').value.trim();
-      fout.textContent = '';
-      if (!titel) { fout.textContent = 'Vul een onderwerp in.'; return; }
-      try {
-        await api(`/${state.clientId}/paginas/idee`, { method: 'POST', body: JSON.stringify({ titel, toelichting }) });
-        form.reset();
-        form.classList.add('hidden');
-        await laad();
-      } catch (err) {
-        fout.textContent = err.message;
-      }
-    });
-  }
 
 
   // ---- Overzicht en Resultaten voor klanten met alleen Pagr. (stap 13) ----
@@ -189,8 +157,7 @@
         ? `${controle === 1 ? 'Een pagina wordt' : controle + " pagina's worden"} door ons gecontroleerd voordat hij live gaat.`
         : (k.inDeMaak ? `We werken aan ${k.inDeMaak === 1 ? 'een pagina' : k.inDeMaak + " pagina's"}.` : (k.live ? 'Alles wat gepland stond is live.' : 'Zodra het plan is vastgesteld beginnen we met de eerste pagina\'s.'));
       root.innerHTML = `
-        <div class="p-ov-kop"><div><h1>Overzicht${naam ? ' ' + esc(naam) : ''}</h1><p>${esc(status)}</p></div>
-          <div class="p-ov-kop-acties"><button type="button" class="p-knop p-knop-hoofd" id="pagrOvIdee">+ Idee aandragen</button></div></div>
+        <div class="p-ov-kop"><div><h1>Overzicht${naam ? ' ' + esc(naam) : ''}</h1><p>${esc(status)}</p></div></div>
         <div class="p-kerncijfers">
           <div class="p-kerncijfer"><div class="p-kerncijfer-kop">Pagina's live</div><div class="p-kerncijfer-waarde">${k.live}</div><div class="p-kerncijfer-sub">${k.dezeMaandLive} deze maand erbij</div></div>
           <div class="p-kerncijfer"><div class="p-kerncijfer-kop">In de maak</div><div class="p-kerncijfer-waarde">${k.inDeMaak}</div><div class="p-kerncijfer-sub">wij werken eraan</div></div>
@@ -205,8 +172,6 @@
             ${live.length ? live.map((p) => `<div class="pg-regel"><strong>${paginaLink(p)}</strong><div class="pg-reden">${esc(datum(p.liveDatum || p.bijgewerkt))}</div></div>`).join('') : '<p class="pg-gemeten">Er staat nog geen pagina live.</p>'}
           </section>
         </div>`;
-      const idee = document.getElementById('pagrOvIdee');
-      if (idee) idee.addEventListener('click', () => { switchTab('paginas'); const f = document.getElementById('paginaIdeeForm'); if (f) f.classList.remove('hidden'); });
     } catch (err) {
       root.innerHTML = `<p class="login-error">${esc(err.message)}</p>`;
     }
@@ -251,6 +216,5 @@
   window.loadPagrOverzicht = laadOverzicht;
   window.loadPagrResultaten = laadResultaten;
   window.loadPaginas = laad;
-  document.addEventListener('DOMContentLoaded', bindIdee);
   if (typeof module !== 'undefined' && module.exports) module.exports = { esc, veilig, datum, somResultaten, volgende, recentLive };
 })();

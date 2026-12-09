@@ -222,10 +222,7 @@
         <li><span>3</span>Daarna gaat hij live. Jullie hoeven niets goed te keuren.</li>
       </ol>
       ${aantal ? `<div class="pa-plan-volgend"><b>Volgend maandplan:</b> ${esc(volgend)}</div>` : ''}
-    </section>
-    <section class="p-kaart pa-plan"><h2>Een idee voor een pagina?</h2>
-      <p>Een dienst of plaats waar jullie meer klanten willen? Geef het door, dan nemen we het mee in het volgende maandplan.</p>
-      <button type="button" class="p-knop" data-pa-idee>Idee aandragen</button></section>`;
+    </section>`;
   }
 
   function scoreHtml(paginas, meting) {
