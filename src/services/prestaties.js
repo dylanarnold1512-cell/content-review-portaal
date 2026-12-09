@@ -135,6 +135,7 @@ async function getPrestatiesData(klantNaam, periodeKeuze, opties = {}) {
     // Pagr. pagina's met zoekwoorden voor de overlapcontrole. Een extra: ontbreekt de meting, dan telt alleen wat er al was.
     opties.klantId ? n8nRows(TABLES.pagrMeting, { type: 'and', filters: [{ columnName: 'klant_id', condition: 'eq', value: opties.klantId }] }, 5000).catch(() => []) : Promise.resolve([])
   ]);
+  const pagrRijen = opties.klantId && paginaRijen.length ? alleenPagrPaginas(paginaRijen, await livePagrPaden(opties.klantId)) : [];
   const overzichtRijen = rijenVanPeriode(overzichtAlle, periode);
   if (!overzichtRijen.length) return null;
   // De sync bewaart ook een rij per blog voor de laatste 7 dagen. Daarmee tonen we of een stijging al zichtbaar is.
@@ -148,7 +149,7 @@ async function getPrestatiesData(klantNaam, periodeKeuze, opties = {}) {
   const conversies = rijenVanPeriode(conversiesAlle, periode);
   const conversieTotaal = (totalenAlle || []).find((r) => r.periode_type === periode) || null;
   const merk = (merkAlle || []).find((r) => r.periode_type === periode) || null;
-  return { overzicht: overzichtRijen[0], blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode, faqItems, paginaRijen };
+  return { overzicht: overzichtRijen[0], blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode, faqItems, paginaRijen: pagrRijen };
 }
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -245,6 +246,23 @@ function cpcKaart(rijen) {
 // Drempels voor de overlapcontrole. Een zoekwoord telt per blog pas mee vanaf 10 keer getoond,
 // zodat toevallige losse vertoningen niet als overlap gelden.
 const OVERLAP = { minVertoningenPerBlog: 10, minBlogs: 2, maxVoorbeelden: 3 };
+
+// De paginameting bevat alle pagina's van de site, ook de blogs en de voorpagina. Alleen de live Pagr. pagina's tellen mee
+// in de overlapcontrole; blogs staan al in hun eigen meting.
+function alleenPagrPaginas(rijen, paden) {
+  const toegestaan = paden instanceof Set ? paden : new Set(paden || []);
+  return (rijen || []).filter((r) => r && r.url && toegestaan.has(schoonPad(r.url)));
+}
+
+async function livePagrPaden(klantId) {
+  try {
+    const lpNotion = require('../lp/notion');
+    const lijst = await lpNotion.listPages({ klant: klantId });
+    return new Set((lijst || []).filter((p) => p && p.status === 'Gepubliceerd' && p.wpUrl).map((p) => schoonPad(p.wpUrl)));
+  } catch (err) {
+    return new Set();
+  }
+}
 
 // Pagr. pagina's uit de paginameting als lijst die bouwOverlap kan lezen. Alleen rijen met zoekwoorden doen mee.
 function paginasAlsBlogs(rijen) {
@@ -476,7 +494,10 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
 
   // Overlapcontrole: zoekwoorden waarvoor twee of meer blogs van deze klant in Google worden getoond.
   // Berekend uit dezelfde Search Console zoekwoorden per blog, zonder zoekopdrachten op de bedrijfsnaam.
-  totalen.overlap = bouwOverlap((blogs || []).concat(paginasAlsBlogs(paginaRijen)), klantNaam, merk);
+  // Staat een pagina ook als blog in de blogmeting (zelfde pad), dan tellen we hem maar een keer.
+  const blogPaden = new Set((blogs || []).map((b) => schoonPad(b.blog_pad)).filter(Boolean));
+  const paginasZonderBlogs = (paginaRijen || []).filter((r) => !blogPaden.has(schoonPad(r.url)));
+  totalen.overlap = bouwOverlap((blogs || []).concat(paginasAlsBlogs(paginasZonderBlogs)), klantNaam, merk);
 
   // 3. Samenvatting in gewone taal
   const periodeTekst = o.periode_start ? `${datumKort(o.periode_start)} tot en met ${datumKort(periodeEind)}` : PERIODES[periodeType].korte;
@@ -688,4 +709,4 @@ async function getPrestaties(klantNaam, periode, opties = {}) {
   return bouwPrestaties({ ...data, klantNaam });
 }
 
-module.exports = { bouwOverlap, paginasAlsBlogs, n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };
+module.exports = { bouwOverlap, paginasAlsBlogs, alleenPagrPaginas, n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };
