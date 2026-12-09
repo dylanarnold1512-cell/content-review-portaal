@@ -142,7 +142,7 @@ ul.punten li b { color: var(--ink); }
     <h2>Alleen wat jullie echt kunnen waarmaken.</h2>
     <p>{{strategieNiet}}</p>
   </div>
-  <div class="regie"><p><b>Elke maand bijsturen.</b> In het maandrapport zie je wat de blogs opleveren. Daarmee passen we de planning aan: meer van wat werkt, minder van wat niet werkt.</p></div>
+  <div class="regie"><p><b>Een systeem, geen losse blogs.</b> Elke blog hoort bij een onderwerp en linkt naar de dienstpagina en naar verwante blogs, zodat Google jullie als specialist ziet. Voor AI antwoorden krijgt elke blog een kort antwoord bovenaan, vragen als koppen, een vragenblok en gestructureerde data. Elke maand sturen we bij op wat het rapport laat zien.</p></div>
   <div class="regie"><p><b>Geen blogs die elkaar in de weg zitten.</b> Blogs over hetzelfde onderwerp concurreren in Google. Daarom controleren wij nieuwe onderwerpen vooraf op overlap met jullie bestaande blogs en pagina's. Later meten we welke blogs op dezelfde zoekterm gevonden worden. Bij overlap kiezen wij de hoofdblog en laten we de andere blogs daarnaar linken. Dat gaat automatisch. Een onderwerp dat jullie zelf aandragen kan daardoor worden aangepast of niet worden ingepland. De uitkomst zie je in het tabblad Google, bij Overlapcontrole.</p></div>
 </section>
 <!--endif-->
@@ -175,7 +175,7 @@ ul.punten li b { color: var(--ink); }
   <div class="label" style="margin-top:2mm">Wat er de komende weken gebeurt</div>
   <div class="tijdlijn">
     <div class="regel"><span class="wanneer">Nu</span><p><b>Je ontvangt deze handleiding.</b> Neem rustig de tijd om het portaal te bekijken.</p></div>
-    <div class="regel"><span class="wanneer">Daarna</span><p><b>Je eerste reviewmail.</b> Daarin staat de eerste blog klaar: {{eersteBlog}}. Lees hem en keur hem goed, of geef feedback.</p></div>
+    <div class="regel"><span class="wanneer">Daarna</span><p><b>Je eerste reviewmail.</b> {{eersteMailTekst}}</p></div>
     <!--if:blogr-->
     <div class="regel"><span class="wanneer">{{volgendeBlogDatum}}</span><p><b>De volgende blog.</b> {{volgendeBlogTitel}}. Je krijgt een mail zodra hij klaar is.</p></div>
     <!--endif-->
@@ -302,7 +302,7 @@ ul.punten li b { color: var(--ink); }
   <div class="kop"><span>Handleiding {{klant}} door Advertisr.</span><span>{{p5}}</span></div>
   <div class="label">Jullie merk</div>
   <h1>Hier bepaal je hoe wij over jullie schrijven.</h1>
-  <p class="inleiding">Drie onderdelen waarmee je de blogs en pagina's persoonlijker en juister maakt.</p>
+  <p class="inleiding">{{merkInleiding}}</p>
 
   <div class="blok">
     <span class="tab">Merkprofiel</span>
@@ -331,6 +331,7 @@ ul.punten li b { color: var(--ink); }
     </div>
   </div>
 
+<!--if:beeldbank-->
   <div class="blok">
     <span class="tab">Beeldbank</span>
     <div class="rij">
@@ -342,6 +343,7 @@ ul.punten li b { color: var(--ink); }
       <div class="venster uitsnede" style="max-height:60mm"><div class="balk"><i></i><i></i><i></i><span>Beeldbank</span></div><img src="schermen/beeldbank.png" alt=""></div>
     </div>
   </div>
+<!--endif-->
 </section>
 
 
@@ -379,6 +381,48 @@ ul.punten li b { color: var(--ink); }
 </section>
 <!--endif-->
 
+<!--if:bloggenerator-->
+<!-- 5c. Bloggenerator en hoe een blog tot stand komt -->
+<section class="page">
+  <div class="kop"><span>Handleiding {{klant}} door Advertisr.</span><span>{{pBlog}}</span></div>
+  <div class="label">Zelf meeschrijven</div>
+  <h1>Heb je zelf een onderwerp? Gebruik de Bloggenerator.</h1>
+  <p class="inleiding">Jullie weten welke vragen klanten stellen. Geef een onderwerp door en wij schrijven de blog op jullie eigen feiten.</p>
+
+  <div class="blok">
+    <span class="tab">Bloggenerator</span>
+    <div class="rij">
+      <div>
+        <h2>In vijf stappen een blog aanvragen.</h2>
+        <p>Je kiest een dag, beantwoordt een paar korte vragen en wij schrijven de blog. Hij komt gewoon ter review in het tabblad Blogs, zoals elke andere blog.</p>
+        <ul class="punten">
+          <li><b>Onderwerp en feiten:</b> alles wat je opschrijft komt in de blog. Wij verzinnen niets bij.</li>
+          <li><b>Zoekwoord:</b> overslaan mag. Dan kiezen wij een zoekwoord met zoekvolume.</li>
+          <li><b>Dag kiezen:</b> groene dagen passen in de planning, zodat blogs elkaar niet verdringen in Google.</li>
+          <li><b>Controle:</b> wij kijken of het onderwerp al door een bestaande blog wordt beantwoord.</li>
+        </ul>
+      </div>
+      <div class="venster uitsnede" style="max-height:66mm"><div class="balk"><i></i><i></i><i></i><span>Bloggenerator</span></div><img src="schermen/bloggenerator.png" alt=""></div>
+    </div>
+  </div>
+
+  <div class="kaarten drie">
+    <div class="kaart"><div class="klein">Tegoed</div><div class="waarde">1 blog per week</div><p>Elke maandag kun je weer een nieuwe blog laten maken.</p></div>
+    <div class="kaart"><div class="klein">Eén tegelijk</div><div class="waarde">Eerst beoordelen</div><p>Een nieuwe blog kan pas als de vorige is beoordeeld.</p></div>
+    <div class="kaart"><div class="klein">Aanpassen</div><div class="waarde">Zolang hij gepland staat</div><p>Je ziet je eigen ideeën en kunt ze wijzigen of intrekken.</p></div>
+  </div>
+
+  <div class="label">Zo komt elke blog tot stand</div>
+  <div class="stappen">
+    <div class="stap"><span class="nr">1</span><div><h3>Onderwerp kiezen en controleren</h3><p>Het onderwerp komt uit de strategie. Wij controleren vooraf of jullie al een blog of pagina hebben die dezelfde vraag beantwoordt.</p></div></div>
+    <div class="stap"><span class="nr">2</span><div><h3>Schrijven op jullie kennis</h3><p>De blog is gebaseerd op het merkprofiel en het kennisdocument. Geen verzonnen cijfers, klantverhalen of beloftes.</p></div></div>
+    <div class="stap"><span class="nr">3</span><div><h3>Controle op twaalf punten</h3><p>Feiten, spelling, bronnen en verboden woorden. Pas daarna staat de blog voor jullie klaar.</p></div></div>
+    <div class="stap"><span class="nr">4</span><div><h3>Jullie beoordelen</h3><p>Goedkeuren of feedback geven. Bij feedback passen wij de blog aan en sturen we hem opnieuw ter review.</p></div></div>
+    <div class="stap"><span class="nr">5</span><div><h3>Live en meten</h3><p>De blog gaat rond 11:00 live op jullie website. In het tabblad Google zie je daarna wat hij oplevert.</p></div></div>
+  </div>
+</section>
+<!--endif-->
+
 <!-- 6. Wat we van jullie vragen -->
 <section class="page">
   <div class="kop"><span>Handleiding {{klant}} door Advertisr.</span><span>{{nrVragen}}</span></div>
@@ -387,7 +431,7 @@ ul.punten li b { color: var(--ink); }
   <p class="inleiding">Meer is er niet nodig om te starten. De rest doen wij.</p>
 
   <div class="stappen">
-    <div class="stap"><span class="nr">1</span><div><h3>Beoordeel je eerste blog</h3><p>Je krijgt hiervoor een aparte mail. Lees de blog, keur hem goed of geef feedback. Zo weten we meteen of toon en inhoud kloppen. Dit duurt ongeveer tien minuten.</p></div></div>
+    <div class="stap"><span class="nr">1</span><div><h3>{{beoordeelTitel}}</h3><p>{{beoordeelTekst}}</p></div></div>
     <div class="stap"><span class="nr">2</span><div><h3>Controleer het merkprofiel</h3><p>Open het tabblad Merkprofiel. Wat we al weten, staat erin. Bevestig wat klopt, en vul aan of kies bij wat nog mist of tegenspreekt. Dit duurt ongeveer vijf minuten.</p></div></div>
   </div>
 
@@ -396,9 +440,16 @@ ul.punten li b { color: var(--ink); }
     <!--if:blogr-->
     <div class="kaart"><div class="klein">Publiceren</div><div class="waarde">Kiezen hoe blogs live gaan</div><p>Zelf goedkeuren of automatisch publiceren, in het tabblad Publiceren.</p></div>
     <!--endif-->
+    <!--if:beeldbank-->
     <div class="kaart"><div class="klein">Foto's</div><div class="waarde">Eigen werk uploaden</div><p>Sleep jullie eigen foto's naar de Beeldbank.</p></div>
+    <!--endif-->
     <div class="kaart"><div class="klein">Kennis</div><div class="waarde">Extra informatie</div><p>Voeg een folder of werkwijze toe in het Kennisdocument.</p></div>
+    <!--if:bloggenerator-->
+    <div class="kaart"><div class="klein">Bloggenerator</div><div class="waarde">Zelf een blog laten maken</div><p>Heb je een eigen onderwerp? Kies een dag, geef de feiten en wij schrijven de blog.</p></div>
+    <!--endif-->
+    <!--if:geenbloggenerator-->
     <div class="kaart"><div class="klein">Ideeën</div><div class="waarde">Onderwerpen aandragen</div><p>Weet je een vraag van klanten? Geef hem door en wij nemen hem mee in de planning.</p></div>
+    <!--endif-->
   </div>
 
   <div class="donker">

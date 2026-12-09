@@ -18,6 +18,7 @@ const SCHERMEN = [
   ['rapporten', 'maandrapporten', 1280, 800],
   ['blogs', 'blogs', 1280, 860],
   ['publiceren', 'publiceren', 1280, 1000],
+  ...(require(process.env.DEMO_DATA || './demo-data').ideeblog ? [['bloggenerator', 'ideeblog', 1280, 760]] : []),
   ...(process.env.DEMO_EXTRA ? [['kennisdocument', 'kennisdocument', 1280, 900], ['merkprofiel', 'merkprofiel', 1280, 1000], ...(require(process.env.DEMO_DATA || './demo-data').beeldRijen ? [['beeldbank', 'beeldbank', 1280, 800]] : [])] : [])
 ];
 
@@ -34,8 +35,9 @@ const SCHERMEN = [
   console.log('login', login.status());
   for (const [naam, hash, w, h] of SCHERMEN) {
     await p.setViewportSize({ width: w, height: h });
-    await p.goto(`http://127.0.0.1:${PORT}/${SLUG}#${naam === 'publiceren' ? 'overzicht' : hash}`, { waitUntil: 'networkidle' });
+    await p.goto(`http://127.0.0.1:${PORT}/${SLUG}#${naam === 'publiceren' || naam === 'bloggenerator' ? 'overzicht' : hash}`, { waitUntil: 'networkidle' });
     if (naam === 'publiceren') { await p.waitForSelector('#publicerenTabBtn:not(.hidden)', { timeout: 8000 }); await p.click('#publicerenTabBtn'); }
+    if (naam === 'bloggenerator') { await p.waitForSelector('#ideeblogTabBtn:not(.hidden)', { timeout: 8000 }); await p.click('#ideeblogTabBtn'); }
     await p.waitForTimeout(1200);
     await p.screenshot({ path: path.join(uit, naam + '.png'), ...(naam === 'overzicht' ? {} : { clip: { x: 252, y: 0, width: w - 252, height: h } }) });
     console.log('schermpje', naam);
