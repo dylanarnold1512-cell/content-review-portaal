@@ -238,6 +238,41 @@ function cpcKaart(rijen) {
   return kaart;
 }
 
+// Drempels voor de overlapcontrole. Een zoekwoord telt per blog pas mee vanaf 10 keer getoond,
+// zodat toevallige losse vertoningen niet als overlap gelden.
+const OVERLAP = { minVertoningenPerBlog: 10, minBlogs: 2, maxVoorbeelden: 3 };
+
+// Geeft null als er te weinig data is om iets te zeggen (minder dan 2 blogs met zoekwoorden).
+function bouwOverlap(blogs, klantNaam, merk) {
+  const lijst = (blogs || []).map((b) => ({ titel: b.titel || '(geen titel)', zw: parseZoekwoorden(b.zoekwoorden) })).filter((b) => b.zw.length);
+  if (lijst.length < 2) return null;
+  let merkTermen = [];
+  try { const l = JSON.parse((merk && merk.zoektermen) || '[]'); if (Array.isArray(l)) merkTermen = l.map((t) => String((t && (t.q || t.zoekterm || t.term)) || t || '')); } catch (err) { /* geen merktermen */ }
+  const termen = merkTermen.concat([String(klantNaam || '')]).map((t) => t.toLowerCase().trim()).filter((t) => t.length >= 3);
+  const kaart = new Map();
+  lijst.forEach((b) => {
+    b.zw.forEach((z) => {
+      const q = String(z.q || '').toLowerCase().trim();
+      const i = Number(z.i) || 0;
+      if (!q || i < OVERLAP.minVertoningenPerBlog || termen.some((t) => q.includes(t))) return;
+      if (!kaart.has(q)) kaart.set(q, []);
+      kaart.get(q).push({ titel: b.titel, vertoningen: i, positie: z.p === null || z.p === undefined ? null : Number(z.p) });
+    });
+  });
+  const groepen = [...kaart.entries()]
+    .filter(([, blogLijst]) => blogLijst.length >= OVERLAP.minBlogs)
+    .map(([zoekwoord, blogLijst]) => ({ zoekwoord, blogs: blogLijst.sort((a, b) => b.vertoningen - a.vertoningen), vertoningen: blogLijst.reduce((s, x) => s + x.vertoningen, 0) }))
+    .sort((a, b) => b.vertoningen - a.vertoningen);
+  const betrokken = new Set();
+  groepen.forEach((g) => g.blogs.forEach((x) => betrokken.add(x.titel)));
+  return {
+    aantal: groepen.length,
+    blogsBetrokken: betrokken.size,
+    blogsGemeten: lijst.length,
+    voorbeelden: groepen.slice(0, OVERLAP.maxVoorbeelden).map((g) => ({ zoekwoord: g.zoekwoord, blogs: g.blogs.slice(0, 4).map((x) => ({ titel: x.titel, positie: x.positie })) }))
+  };
+}
+
 function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode: periodeKeuze, klantNaam, faqItems }, vandaagIso) {
   const periodeType = kiesPeriode(periodeKeuze);
   const vandaag = vandaagIso || new Date().toISOString().slice(0, 10);
@@ -427,6 +462,10 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
         zoektermen: (() => { try { const l = JSON.parse(merk.zoektermen || '[]'); return Array.isArray(l) ? l : []; } catch (err) { return []; } })()
       }
     : null;
+
+  // Overlapcontrole: zoekwoorden waarvoor twee of meer blogs van deze klant in Google worden getoond.
+  // Berekend uit dezelfde Search Console zoekwoorden per blog, zonder zoekopdrachten op de bedrijfsnaam.
+  totalen.overlap = bouwOverlap(blogs, klantNaam, merk);
 
   // 3. Samenvatting in gewone taal
   const periodeTekst = o.periode_start ? `${datumKort(o.periode_start)} tot en met ${datumKort(periodeEind)}` : PERIODES[periodeType].korte;
@@ -638,4 +677,4 @@ async function getPrestaties(klantNaam, periode) {
   return bouwPrestaties({ ...data, klantNaam });
 }
 
-module.exports = { n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };
+module.exports = { bouwOverlap, n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };

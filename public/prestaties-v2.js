@@ -141,6 +141,23 @@ function pvContactUitleg(d, doorklikMeting) {
     + '<p>De laatste 28 dagen en de laatste 3 maanden lopen tot drie dagen geleden, omdat Google een paar dagen nodig heeft. De vorige kalendermaand is de hele maand. Staat er Nog geen, dan loopt de meting wel en is er in deze periode niets gebeurd. Wat per maand vastligt, staat bij Maandrapporten.</p>';
 }
 
+// Overlapcontrole: komt een zoekwoord in meer dan een blog terug, dan concurreren die blogs met elkaar in Google.
+// Alle teksten zijn vast, de cijfers komen uit de server (totalen.overlap).
+function pvOverlapTegel(o, V) {
+  const stuks = (n) => `${n} ${n === 1 ? 'zoekwoord' : 'zoekwoorden'}`;
+  const info = 'Wij controleren of meerdere blogs in Google voor dezelfde zoekopdracht worden getoond. Dan kunnen ze elkaar in de weg zitten. We tellen alleen zoekwoorden waarvoor elke blog minstens 10 keer is getoond, zonder zoekopdrachten op jullie bedrijfsnaam.';
+  if (!o.aantal) {
+    return V.stat({ label: 'Overlapcontrole', info, waarde: 'Geen overlap', tekst: `Elk zoekwoord wordt door één blog bediend (${o.blogsGemeten} blogs gecontroleerd)`, extra: 'Nieuwe onderwerpen controleren wij vooraf op overlap met bestaande blogs.' });
+  }
+  const voorbeelden = `<ul class="pv-overlap-lijst">${o.voorbeelden.map((v) => `<li><b>${pvEsc(v.zoekwoord)}</b><span class="pv-muted"> in ${v.blogs.length} blogs</span></li>`).join('')}</ul>`;
+  return V.stat({
+    label: 'Overlapcontrole', info, waarde: pvNl(o.aantal), eenheid: o.aantal === 1 ? 'zoekwoord' : 'zoekwoorden',
+    tekst: `Waarvoor meer dan één blog wordt getoond. Het gaat om ${stuks(o.aantal)} en ${o.blogsBetrokken} van de ${o.blogsGemeten} blogs.`,
+    extra: 'Advertisr beoordeelt bij overlap welke blog de hoofdblog is en koppelt de andere blogs daaraan. Nieuwe onderwerpen controleren wij vooraf.',
+    inhoud: voorbeelden
+  });
+}
+
 // De hoofdstukken van het verhaal. Elk cijfer staat maar op één plek.
 function pvHoofdstukken(d) {
   const F = window.PortaalFormat;
@@ -171,6 +188,7 @@ function pvHoofdstukken(d) {
   if (!t.verbergHk) {
     stapel1.push(V.stat({ label: 'Positie hoofdzoekwoorden', info: PV_INFO.positie, waarde: t.hkPositieLabel || 'Nog geen meting', delta: hkVerschil, tekst: 'Gemiddelde van alle hoofdzoekwoorden. Blogs die vaak getoond worden tellen zwaarder mee.', inhoud: V.positieMeter(t.hkPositie) }));
   }
+  if (t.overlap) stapel1.push(pvOverlapTegel(t.overlap, V));
   lijst.push({
     titel: 'Jullie worden gevonden',
     lead: t.vertoningen > 0 ? `Google liet jullie blogs ${F.getal(t.vertoningen)} keer zien. Dat is waar alles begint.` : 'Een nieuwe blog heeft meestal een paar weken nodig voordat Google hem laat zien. Zodra het zover is, zie je het hier.',
