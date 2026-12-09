@@ -74,7 +74,7 @@ function bouwHtml(c, wachtwoord) {
   return html.replace(/\{\{(\w+)\}\}/g, (m, k) => {
     if (waarden[k] === undefined || waarden[k] === null) throw new Error(`Ontbrekende waarde in de klantconfig: ${k}`);
     return String(waarden[k]);
-  });
+  }).replace(/([?!])\./g, '$1');
 }
 
 async function main() {
