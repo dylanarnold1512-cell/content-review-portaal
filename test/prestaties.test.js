@@ -267,3 +267,24 @@ test('hoofdzoekwoord toont ook de positie van de laatste 7 dagen als die genoeg 
   assert.match(r.blogs.find((b) => b.titel === 'Stijgt').hoofdwoordTekst, /Laatste 7 dagen: positie 3,2/);
   assert.doesNotMatch(r.blogs.find((b) => b.titel === 'Weinig7').hoofdwoordTekst, /7 dagen/);
 });
+
+test('overlapcontrole telt zoekwoorden die in meerdere blogs worden getoond', () => {
+  const { bouwOverlap } = require('../src/services/prestaties');
+  const zw = (lijst) => JSON.stringify(lijst.map(([q, i, p]) => ({ q, c: 0, i, p })));
+  const blogs = [
+    blog({ titel: 'A', zoekwoorden: zw([['vergaderlocatie utrecht', 40, 7], ['losse term', 50, 9], ['basecamp utrecht', 30, 1]]) }),
+    blog({ titel: 'B', zoekwoorden: zw([['Vergaderlocatie Utrecht', 25, 12], ['basecamp utrecht', 30, 2]]) }),
+    blog({ titel: 'C', zoekwoorden: zw([['vergaderlocatie utrecht', 5, 20]]) })
+  ];
+  const o = bouwOverlap(blogs, 'Basecamp Utrecht', null);
+  assert.equal(o.aantal, 1);
+  assert.equal(o.blogsBetrokken, 2);
+  assert.equal(o.voorbeelden[0].zoekwoord, 'vergaderlocatie utrecht');
+  assert.equal(o.voorbeelden[0].blogs.length, 2);
+  assert.equal(bouwOverlap([blogs[0]], 'x', null), null);
+});
+
+test('bouwPrestaties geeft overlap mee in totalen', () => {
+  const r = bouwPrestaties({ overzicht, weken: [], blogs: [blog({ titel: 'A' }), blog({ titel: 'B' })] }, '2026-09-29');
+  assert.equal(r.totalen.overlap, null);
+});
