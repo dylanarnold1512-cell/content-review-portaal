@@ -134,25 +134,9 @@ router.get('/:clientId/paginas', requireLogin, async (req, res) => {
   }
 });
 
-router.post('/:clientId/paginas/idee', requireLogin, async (req, res) => {
-  try {
-    if (!(await pagrToegang(req, res))) return;
-    const titel = (req.body?.titel || '').trim();
-    if (!titel) return res.status(400).json({ error: 'Vul een onderwerp in.' });
-    const actief = await lpTemplates.listTemplates({ klant: req.params.clientId, status: 'Actief' });
-    if (!actief.length) return res.status(400).json({ error: 'Idee aandragen kan nog niet. Er is nog geen sjabloon klaar.' });
-    const toelichting = (req.body?.toelichting || '').trim().slice(0, 1000);
-    const page = await lpNotion.createPage({
-      klant: req.params.clientId,
-      blueprint: actief[0].blueprintId,
-      titel: titel.slice(0, 150),
-      invoer: { onderwerp: titel, plan: { status: 'idee van klant', toelichting } }
-    });
-    await lpNotion.setStatus(page.id, 'Idee');
-    res.json({ ok: true, id: page.id });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+// Klanten kunnen geen landingspagina's aandragen (besluit 9 december 2026). De route blijft bestaan zodat oude schermen een duidelijke melding krijgen.
+router.post('/:clientId/paginas/idee', requireLogin, (req, res) => {
+  res.status(410).json({ error: "Pagina's aandragen kan niet. Wij bepalen het plan voor jullie landingspagina's." });
 });
 
 router.get('/:clientId/items', requireLogin, async (req, res) => {
