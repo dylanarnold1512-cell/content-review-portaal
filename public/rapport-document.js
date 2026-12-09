@@ -280,6 +280,28 @@
     }
     uit.push({ titel: 'Jullie worden gevonden', lead: `Hoe vaak jullie in ${label} te zien waren in Google${at ? ' en in de antwoorden van AI assistenten' : ''}.`, blokken: gevonden });
 
+    // 1b. Jullie landingspagina's (Pagr.): alleen bij klanten die ze hebben en waarvoor de meting aan staat.
+    const lp = r.paginas || null;
+    if (lp && lp.gemeten > 0) {
+      const pblokken = [];
+      const pc = [
+        { label: 'Landingspagina\'s live', waarde: F.getal(lp.aantalLive), sub: `${F.getal(lp.getoond)} ${lp.getoond === 1 ? 'werd' : 'werden'} getoond in Google` },
+        { label: 'Landingspagina\'s getoond in Google', waarde: F.getal(lp.vertoningen), verschil: F.verschil(lp.vertoningen, lp.vertoningenVorig), sub: heeft(lp.vertoningenVorig) ? F.getal(lp.vertoningenVorig) + ' in de 28 dagen ervoor' : '' },
+        { label: 'Bezoekers naar landingspagina\'s', waarde: F.getal(lp.klikken), verschil: F.verschil(lp.klikken, lp.klikkenVorig), sub: heeft(lp.klikkenVorig) ? F.getal(lp.klikkenVorig) + ' in de 28 dagen ervoor' : '' }
+      ];
+      pblokken.push({ type: 'cijfers', items: pc });
+      if (lp.top && lp.top.length) {
+        pblokken.push({ type: 'subkop', tekst: 'Meest getoonde pagina\'s' });
+        pblokken.push({
+          type: 'tabel',
+          kolommen: [{ label: 'Pagina' }, { label: 'Getoond', num: true }, { label: 'Bezoekers', num: true }, { label: 'Positie', num: true }],
+          rijen: lp.top.map((x) => [{ tekst: x.titel }, { tekst: F.getal(x.vertoningen) }, { tekst: F.getal(x.klikken) }, x.positie === null || x.positie === undefined ? { tekst: 'geen meting', zacht: true } : { tekst: F.decimaal(x.positie, 1), goed: x.positie <= 10 }])
+        });
+      }
+      pblokken.push({ type: 'noot', tekst: 'Cijfers van de laatste 28 dagen voor het rapport werd vastgelegd. Een lage positie is beter.' });
+      uit.push({ titel: 'Jullie landingspagina\'s', lead: 'Hoe de landingspagina\'s die wij voor jullie maakten in Google presteren.', blokken: pblokken });
+    }
+
     // 2. Mensen klikken door
     const klik = [];
     const c2 = [{ label: 'Bezoekers vanuit Google', waarde: F.getal(t.clicks || 0), verschil: F.verschil(t.clicks || 0, t.clicks_vorig), sub: heeft(t.clicks_vorig) ? F.getal(t.clicks_vorig) + ' in de maand ervoor' : '' }];

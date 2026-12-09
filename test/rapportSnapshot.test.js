@@ -89,3 +89,22 @@ test('bouwRapport leest de snapshot uit kolom extra en negeert live rijen', () =
   assert.equal(oud.vastgelegd, false);
   assert.equal(oud.ai, undefined);
 });
+
+test('bouwPaginas telt live Pagr. pagina\'s met Google cijfers en laat het hoofdstuk weg zonder meting', () => {
+  const g = (v, k, p, vv, vk) => ({ vertoningen: v, klikken: k, positie: p, vorigeVertoningen: vv, vorigeKlikken: vk });
+  const lijst = [
+    { stand: 'Live', url: 'https://x.nl/a/', titel: 'A', google: g(100, 4, 6.2, 80, 2) },
+    { stand: 'Live', url: 'https://x.nl/b/', titel: 'B', google: g(0, 0, null, 0, 0) },
+    { stand: 'Gepland', titel: 'C', google: null }
+  ];
+  const p = S.bouwPaginas(lijst);
+  assert.equal(p.aantalLive, 2);
+  assert.equal(p.getoond, 1);
+  assert.equal(p.paginaEen, 1);
+  assert.equal(p.vertoningen, 100);
+  assert.equal(p.klikkenVorig, 2);
+  assert.equal(p.top[0].titel, 'A');
+  assert.equal(S.bouwPaginas([{ stand: 'Live', url: 'https://x.nl/a/', titel: 'A', google: null }]), null);
+  assert.equal(S.bouwPaginas([]), null);
+  assert.equal(S.maakSnapshot({ maand: '2026-10', klantNaam: 'X', aiAan: false, paginaLijst: lijst }).paginas.vertoningen, 100);
+});
