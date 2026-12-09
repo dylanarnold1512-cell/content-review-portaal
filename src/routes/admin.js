@@ -291,7 +291,8 @@ router.post('/rapporten/snapshot', async (req, res) => {
         const lpPaginas = await lpNotion.listPages({ klant: config.id });
         const google = await lpMeting.haalGoogle(config.id);
         const leeg = lpMeting.leegMeting();
-        paginaLijst = lpMeting.verrijkMetMeting(maakKlantLijst(lpPaginas), google, leeg.ai, leeg.website);
+        const website = await lpMeting.haalWebsite(config.naam).catch(() => leeg.website);
+        paginaLijst = lpMeting.verrijkMetMeting(maakKlantLijst(lpPaginas), google, leeg.ai, website);
       } catch (e) { paginaLijst = null; }
     }
     const snapshot = await require('../services/rapportSnapshot').bouwSnapshot(config.naam, maand, { aiAan: Boolean(settings.aiZichtbaarheid), paginaLijst });

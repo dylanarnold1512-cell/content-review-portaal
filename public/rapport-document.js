@@ -289,7 +289,19 @@
         { label: 'Landingspagina\'s getoond in Google', waarde: F.getal(lp.vertoningen), verschil: F.verschil(lp.vertoningen, lp.vertoningenVorig), sub: heeft(lp.vertoningenVorig) ? F.getal(lp.vertoningenVorig) + ' in de 28 dagen ervoor' : '' },
         { label: 'Bezoekers naar landingspagina\'s', waarde: F.getal(lp.klikken), verschil: F.verschil(lp.klikken, lp.klikkenVorig), sub: heeft(lp.klikkenVorig) ? F.getal(lp.klikkenVorig) + ' in de 28 dagen ervoor' : '' }
       ];
+      if (lp.conversies) {
+        pc.push({ label: 'Aanvragen via landingspagina\'s', waarde: F.getal(lp.conversies.leads), sub: 'In de 28 dagen voor het rapport' });
+        if (lp.conversies.boekingen > 0) pc.push({ label: 'Boekingen via landingspagina\'s', waarde: F.getal(lp.conversies.boekingen), sub: '' });
+      }
       pblokken.push({ type: 'cijfers', items: pc });
+      if (lp.conversies && lp.conversies.top.length) {
+        pblokken.push({ type: 'subkop', tekst: 'Pagina\'s met de meeste aanvragen' });
+        pblokken.push({
+          type: 'tabel',
+          kolommen: [{ label: 'Pagina' }, { label: 'Aanvragen', num: true }, { label: 'Boekingen', num: true }],
+          rijen: lp.conversies.top.map((x) => [{ tekst: x.titel }, { tekst: F.getal(x.leads) }, { tekst: F.getal(x.boekingen) }])
+        });
+      }
       if (lp.top && lp.top.length) {
         pblokken.push({ type: 'subkop', tekst: 'Meest getoonde pagina\'s' });
         pblokken.push({
@@ -299,6 +311,15 @@
         });
       }
       pblokken.push({ type: 'noot', tekst: 'Cijfers van de laatste 28 dagen voor het rapport werd vastgelegd. Een lage positie is beter.' });
+      // Nooit een kale nul of daling: staat er een nul of een daling, dan staat er wat dat wel en niet betekent.
+      if (lp.vertoningen === 0) {
+        pblokken.push({ type: 'zacht', tekst: 'In deze periode werden de landingspagina\'s nog niet getoond in Google. Nieuwe pagina\'s hebben tijd nodig voordat Google ze laat zien. Zodra ze verschijnen, staan ze hier.' });
+      } else if (heeft(lp.vertoningenVorig) && lp.vertoningenVorig >= 20 && lp.vertoningen <= lp.vertoningenVorig * 0.8) {
+        pblokken.push({ type: 'zacht', tekst: 'De landingspagina\'s werden minder vaak getoond dan in de 28 dagen ervoor. Hoe vaak mensen zoeken wisselt per periode, dus een daling hoeft niet aan de pagina\'s te liggen. Dit cijfer laat niet zien wat de oorzaak is.' });
+      }
+      if (lp.conversies && lp.conversies.leads === 0 && lp.conversies.boekingen === 0) {
+        pblokken.push({ type: 'zacht', tekst: 'Er kwamen in deze periode geen aanvragen binnen via de landingspagina\'s. De meting liep wel. Een nieuwe pagina heeft eerst bezoekers nodig voordat er aanvragen komen.' });
+      }
       uit.push({ titel: 'Jullie landingspagina\'s', lead: 'Hoe de landingspagina\'s die wij voor jullie maakten in Google presteren.', blokken: pblokken });
     }
 

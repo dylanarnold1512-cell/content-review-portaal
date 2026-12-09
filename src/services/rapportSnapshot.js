@@ -191,7 +191,22 @@ function bouwPaginas(lijst) {
   if (!gemeten.length) return null;
   const som = (veld) => gemeten.reduce((t, p) => t + (num(p.google[veld]) || 0), 0);
   const getoond = gemeten.filter((p) => (num(p.google.vertoningen) || 0) > 0);
+  // Aanvragen en boekingen komen uit GA4 en zijn er alleen bij klanten met conversiemeting. Zonder meting blijft dit null.
+  const metConversie = live.filter((p) => p.website && (p.website.leads !== null && p.website.leads !== undefined || p.website.boekingen !== null && p.website.boekingen !== undefined));
+  const conversies = metConversie.length
+    ? {
+        gemeten: metConversie.length,
+        leads: metConversie.reduce((t, p) => t + (num(p.website.leads) || 0), 0),
+        boekingen: metConversie.reduce((t, p) => t + (num(p.website.boekingen) || 0), 0),
+        top: metConversie
+          .filter((p) => (num(p.website.leads) || 0) + (num(p.website.boekingen) || 0) > 0)
+          .sort((a, b) => ((num(b.website.leads) || 0) + (num(b.website.boekingen) || 0)) - ((num(a.website.leads) || 0) + (num(a.website.boekingen) || 0)))
+          .slice(0, 5)
+          .map((p) => ({ titel: String(p.titel || ''), leads: num(p.website.leads) || 0, boekingen: num(p.website.boekingen) || 0 }))
+      }
+    : null;
   return {
+    conversies,
     aantalLive: live.length,
     gemeten: gemeten.length,
     getoond: getoond.length,

@@ -165,3 +165,16 @@ test('hoofdstuk Landingspagina\'s verschijnt alleen als het rapport pagina\'s he
   assert.match(met, /landingspagina/i);
   assert.match(met, /Loodgieter Haarlem/);
 });
+
+test('hoofdstuk Landingspagina\'s toont aanvragen en legt een nul of daling uit', () => {
+  const basis = { aantalLive: 3, gemeten: 3, getoond: 2, paginaEen: 1, vertoningen: 120, vertoningenVorig: 90, klikken: 5, klikkenVorig: 3, top: [], conversies: null };
+  const metAanvragen = D.documentHtml({ ...rapport, paginas: { ...basis, conversies: { gemeten: 2, leads: 3, boekingen: 0, top: [{ titel: 'Pagina A', leads: 3, boekingen: 0 }] } } }, null, 'Hirs Installaties');
+  assert.match(metAanvragen, /Aanvragen via landingspagina/);
+  assert.match(metAanvragen, /Pagina A/);
+  const nulAanvragen = D.documentHtml({ ...rapport, paginas: { ...basis, conversies: { gemeten: 2, leads: 0, boekingen: 0, top: [] } } }, null, 'Hirs Installaties');
+  assert.match(nulAanvragen, /geen aanvragen binnen/);
+  const daling = D.documentHtml({ ...rapport, paginas: { ...basis, vertoningen: 50, vertoningenVorig: 120 } }, null, 'Hirs Installaties');
+  assert.match(daling, /minder vaak getoond/);
+  const zonderMeting = D.documentHtml({ ...rapport, paginas: basis }, null, 'Hirs Installaties');
+  assert.ok(!/Aanvragen via landingspagina/.test(zonderMeting));
+});

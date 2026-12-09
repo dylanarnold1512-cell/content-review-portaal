@@ -108,3 +108,19 @@ test('bouwPaginas telt live Pagr. pagina\'s met Google cijfers en laat het hoofd
   assert.equal(S.bouwPaginas([]), null);
   assert.equal(S.maakSnapshot({ maand: '2026-10', klantNaam: 'X', aiAan: false, paginaLijst: lijst }).paginas.vertoningen, 100);
 });
+
+test('bouwPaginas telt aanvragen en boekingen alleen bij pagina\'s met conversiemeting', () => {
+  const g = (v) => ({ vertoningen: v, klikken: 1, positie: 5, vorigeVertoningen: 1, vorigeKlikken: 1 });
+  const lijst = [
+    { stand: 'Live', url: 'https://x.nl/a/', titel: 'A', google: g(10), website: { leads: 3, boekingen: 0 } },
+    { stand: 'Live', url: 'https://x.nl/b/', titel: 'B', google: g(10), website: { leads: 0, boekingen: 0 } },
+    { stand: 'Live', url: 'https://x.nl/c/', titel: 'C', google: g(10), website: null }
+  ];
+  const p = S.bouwPaginas(lijst);
+  assert.equal(p.conversies.gemeten, 2);
+  assert.equal(p.conversies.leads, 3);
+  assert.equal(p.conversies.top.length, 1);
+  assert.equal(p.conversies.top[0].titel, 'A');
+  const zonder = S.bouwPaginas([{ stand: 'Live', url: 'https://x.nl/a/', titel: 'A', google: g(10), website: null }]);
+  assert.equal(zonder.conversies, null);
+});
