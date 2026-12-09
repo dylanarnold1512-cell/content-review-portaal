@@ -24,7 +24,9 @@ const TABLES = {
   // Meting 30-10-2026: AI bezoekers en eerder gelezen (conversie_totalen), klikprijs per pagina (pagina_cpc) en merkzoekopdrachten.
   conversieTotalen: process.env.N8N_CONVERSIE_TOTALEN_TABLE_ID || 'XPI7gsMhDIEoBc8o',
   paginaCpc: process.env.N8N_PAGINA_CPC_TABLE_ID || '0prVEroS2ZmyVH1r',
-  merk: process.env.N8N_MERK_TABLE_ID || 'RUc34DnK64PUCCQu'
+  merk: process.env.N8N_MERK_TABLE_ID || 'RUc34DnK64PUCCQu',
+  // Pagr. paginameting (kolom zoekwoorden per pagina, gevuld door LP - Pagr - Zoekwoorden per Pagina)
+  pagrMeting: process.env.N8N_PAGR_METING_TABLE_ID || 'bBaHDpJwm1h7vl5a'
 };
 
 // Periodes die de sync opslaat (kolom periode_type). Rijen van voor de
@@ -111,9 +113,9 @@ function extra(naam, tableId, filter, limit) {
   });
 }
 
-async function getPrestatiesData(klantNaam, periodeKeuze) {
+async function getPrestatiesData(klantNaam, periodeKeuze, opties = {}) {
   const periode = kiesPeriode(periodeKeuze);
-  const [overzichtAlle, blogsAlle, weken, indexatie, conversiesAlle, kansenRijen, effectRijen, verbeterRijen, totalenAlle, cpcRijen, merkAlle, faqItems] = await Promise.all([
+  const [overzichtAlle, blogsAlle, weken, indexatie, conversiesAlle, kansenRijen, effectRijen, verbeterRijen, totalenAlle, cpcRijen, merkAlle, faqItems, paginaRijen] = await Promise.all([
     n8nRows(TABLES.overzicht, perKlant(klantNaam), 20),
     n8nRows(TABLES.blogs, perKlant(klantNaam), 5000),
     n8nRows(TABLES.weken, perKlant(klantNaam), 60),
@@ -129,7 +131,9 @@ async function getPrestatiesData(klantNaam, periodeKeuze) {
     extra('conversie_totalen', TABLES.conversieTotalen, perKlant(klantNaam), 20),
     n8nRows(TABLES.paginaCpc, perKlant(klantNaam), 5000).catch(() => []),
     n8nRows(TABLES.merk, perKlant(klantNaam), 20).catch(() => []),
-    laadFaqItems(klantNaam)
+    laadFaqItems(klantNaam),
+    // Pagr. pagina's met zoekwoorden voor de overlapcontrole. Een extra: ontbreekt de meting, dan telt alleen wat er al was.
+    opties.klantId ? n8nRows(TABLES.pagrMeting, { type: 'and', filters: [{ columnName: 'klant_id', condition: 'eq', value: opties.klantId }] }, 5000).catch(() => []) : Promise.resolve([])
   ]);
   const overzichtRijen = rijenVanPeriode(overzichtAlle, periode);
   if (!overzichtRijen.length) return null;
@@ -144,7 +148,7 @@ async function getPrestatiesData(klantNaam, periodeKeuze) {
   const conversies = rijenVanPeriode(conversiesAlle, periode);
   const conversieTotaal = (totalenAlle || []).find((r) => r.periode_type === periode) || null;
   const merk = (merkAlle || []).find((r) => r.periode_type === periode) || null;
-  return { overzicht: overzichtRijen[0], blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode, faqItems };
+  return { overzicht: overzichtRijen[0], blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode, faqItems, paginaRijen };
 }
 
 const num = (v) => (v === null || v === undefined || v === '' ? null : Number(v));
@@ -242,7 +246,14 @@ function cpcKaart(rijen) {
 // zodat toevallige losse vertoningen niet als overlap gelden.
 const OVERLAP = { minVertoningenPerBlog: 10, minBlogs: 2, maxVoorbeelden: 3 };
 
-// Geeft null als er te weinig data is om iets te zeggen (minder dan 2 blogs met zoekwoorden).
+// Pagr. pagina's uit de paginameting als lijst die bouwOverlap kan lezen. Alleen rijen met zoekwoorden doen mee.
+function paginasAlsBlogs(rijen) {
+  return (rijen || [])
+    .filter((r) => r && r.zoekwoorden && (!r.periode_type || r.periode_type === '28d'))
+    .map((r) => ({ titel: `Pagina ${schoonPad(r.url) || r.url}`, zoekwoorden: r.zoekwoorden }));
+}
+
+// Geeft null als er te weinig data is om iets te zeggen (minder dan 2 blogs of pagina's met zoekwoorden).
 function bouwOverlap(blogs, klantNaam, merk) {
   const lijst = (blogs || []).map((b) => ({ titel: b.titel || '(geen titel)', zw: parseZoekwoorden(b.zoekwoorden) })).filter((b) => b.zw.length);
   if (lijst.length < 2) return null;
@@ -273,7 +284,7 @@ function bouwOverlap(blogs, klantNaam, merk) {
   };
 }
 
-function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode: periodeKeuze, klantNaam, faqItems }, vandaagIso) {
+function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansenRijen, effectRijen, verbeterRijen, conversieTotaal, cpcRijen, merk, periode: periodeKeuze, klantNaam, faqItems, paginaRijen }, vandaagIso) {
   const periodeType = kiesPeriode(periodeKeuze);
   const vandaag = vandaagIso || new Date().toISOString().slice(0, 10);
   const o = overzicht || {};
@@ -465,7 +476,7 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
 
   // Overlapcontrole: zoekwoorden waarvoor twee of meer blogs van deze klant in Google worden getoond.
   // Berekend uit dezelfde Search Console zoekwoorden per blog, zonder zoekopdrachten op de bedrijfsnaam.
-  totalen.overlap = bouwOverlap(blogs, klantNaam, merk);
+  totalen.overlap = bouwOverlap((blogs || []).concat(paginasAlsBlogs(paginaRijen)), klantNaam, merk);
 
   // 3. Samenvatting in gewone taal
   const periodeTekst = o.periode_start ? `${datumKort(o.periode_start)} tot en met ${datumKort(periodeEind)}` : PERIODES[periodeType].korte;
@@ -671,10 +682,10 @@ function bouwPrestaties({ overzicht, blogs, weken, indexatie, conversies, kansen
   };
 }
 
-async function getPrestaties(klantNaam, periode) {
-  const data = await getPrestatiesData(klantNaam, periode);
+async function getPrestaties(klantNaam, periode, opties = {}) {
+  const data = await getPrestatiesData(klantNaam, periode, opties);
   if (!data) return null;
   return bouwPrestaties({ ...data, klantNaam });
 }
 
-module.exports = { bouwOverlap, n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };
+module.exports = { bouwOverlap, paginasAlsBlogs, n8nRows, conversieWoorden, getPrestaties, getPrestatiesData, bouwPrestaties, positieLabel, REGELS, PERIODES, kiesPeriode, rijenVanPeriode, schoonPad, cpcKaart };
