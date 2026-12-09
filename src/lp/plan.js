@@ -132,6 +132,12 @@ async function maakPlanVoorstel({ klant, aantal, wens, bestaandePaginas, klantTe
       behouden.forEach((v, i) => {
         const r = uitkomsten.find((x) => Number(x.index) === i);
         if (!r || r.uitkomst === 'ok') { overig.push(v); return; }
+        // Andere invalshoek: het onderwerp blijft, met de nieuwe titel en invalshoek van de controle (geen tekort aan pagina's).
+        const nieuweTitel = r.uitkomst === 'andere_invalshoek' ? String(r.nieuwe_titel || '').trim().slice(0, 200) : '';
+        if (nieuweTitel) {
+          overig.push({ ...v, titel: nieuweTitel, reden: [v.reden, `Aangepast om overlap met ${r.overlapt_met ? `"${r.overlapt_met}"` : 'bestaande inhoud'} te voorkomen.${r.voorstel_invalshoek ? ` Nieuwe invalshoek: ${r.voorstel_invalshoek}` : ''}`].filter(Boolean).join(' '), herzien: { oudeTitel: v.titel, overlapt_met: r.overlapt_met || '', reden: r.reden || '', invalshoek: r.voorstel_invalshoek || '', nieuw_hoofdkeyword: String(r.nieuw_hoofdkeyword || '').trim() } });
+          return;
+        }
         dubbel.push({ ...v, reden: r.reden || 'Overlapt met bestaande inhoud', overlapt_met: r.overlapt_met || '', uitkomst: r.uitkomst, voorstel_invalshoek: r.voorstel_invalshoek || '' });
       });
       behouden = overig;

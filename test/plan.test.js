@@ -86,3 +86,23 @@ test('maakPlanVoorstel gaat gewoon door als de onderwerpcontrole niet lukt', asy
   const uit = await maakPlanVoorstel({ klant: 'k', aantal: 4, bestaandePaginas: [], klantTekst: '', aiFn, fetchImpl, volumeAan: false, controleFn: async () => null });
   assert.equal(uit.voorstellen.length, 1);
 });
+
+test('maakPlanVoorstel houdt een onderwerp met andere invalshoek en gebruikt de nieuwe titel', async () => {
+  const aiFn = async () => ({ voorstellen: [
+    { titel: 'Dakkapel Lisse', dienst: 'dakkapel', plaats: 'Lisse', reden: 'x' },
+    { titel: 'Zonnepanelen plaatsen', dienst: 'zonnepanelen', plaats: '', reden: 'y' },
+    { titel: 'Badkamer verbouwen', dienst: 'badkamer', plaats: '', reden: 'z' }
+  ] });
+  const fetchImpl = async () => ({ ok: true, text: async () => JSON.stringify(['x', []]) });
+  const controleFn = async () => ([
+    { index: 0, uitkomst: 'andere_invalshoek', overlapt_met: 'Dakkapel Hillegom', reden: 'zelfde dienst', voorstel_invalshoek: 'Kosten en vergunning', nieuwe_titel: 'Dakkapel in Lisse: wat kost het en wat mag er', nieuw_hoofdkeyword: 'dakkapel kosten lisse' },
+    { index: 1, uitkomst: 'update_bestaande', overlapt_met: 'Zonnepanelen', reden: 'zelfde vraag' },
+    { index: 2, uitkomst: 'ok' }
+  ]);
+  const uit = await maakPlanVoorstel({ klant: 'k', aantal: 5, bestaandePaginas: [], klantTekst: '', aiFn, fetchImpl, volumeAan: false, controleFn });
+  assert.equal(uit.voorstellen.length, 2);
+  assert.equal(uit.voorstellen.find((v) => v.herzien).titel, 'Dakkapel in Lisse: wat kost het en wat mag er');
+  assert.match(uit.voorstellen.find((v) => v.herzien).reden, /Aangepast om overlap/);
+  assert.equal(uit.dubbel.length, 1);
+  assert.equal(uit.dubbel[0].uitkomst, 'update_bestaande');
+});
