@@ -12,6 +12,7 @@ const rapportenService = require('../services/rapporten');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const beeldbankService = require('../services/beeldbank');
 const ideeblogService = require('../services/ideeblog');
+const { voorbeeldenVoor } = require('../config/voorbeelden');
 const blogTekstService = require('../services/blogTekst');
 const publicerenService = require('../services/publiceren');
 const publicatieMoment = require('../services/publicatieMoment');
@@ -505,7 +506,7 @@ router.get('/:clientId/ideeblog/dagen', requireLogin, async (req, res) => {
     const settings = await settingsService.getClientSettings(req.params.clientId, config);
     if (!settings.ideaEnrichmentEnabled) return res.json({ beschikbaar: false });
     const antwoord = await ideeblogService.dagen(req.params.clientId, config.naam, ideeblogDeps(), new Date());
-    res.json({ beschikbaar: true, ...antwoord });
+    res.json({ beschikbaar: true, ...antwoord, voorbeelden: voorbeeldenVoor(config) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -598,7 +599,7 @@ router.get('/:clientId/beeldbank', requireLogin, async (req, res) => {
     if (!(await beeldbankService.beeldbankAan(config))) return res.json({ beschikbaar: false });
     let afbeeldingen = [];
     try { afbeeldingen = await beeldbankService.lijstAfbeeldingen(config.naam); } catch (err) { console.error('Beeldbank lijst mislukt:', err.message); }
-    res.json({ beschikbaar: true, afbeeldingen });
+    res.json({ beschikbaar: true, afbeeldingen, voorbeeldHint: voorbeeldenVoor(config).beeldbank });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

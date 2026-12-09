@@ -316,6 +316,28 @@ const clients = [
     reviewEnabled: true,
     ideaEnrichmentEnabled: false,
     loginPasswordEnv: 'PORTAL_PASSWORD_CERTO',
+    // Voorbeelden in de Bloggenerator en de Beeldbank, passend bij Certo KYC (zie src/config/voorbeelden.js).
+    voorbeelden: {
+      titel: 'Bijvoorbeeld: Wanneer ben je als coworkingspace domicilieverlener volgens de Wwft?',
+      zoekwoord: 'Bijvoorbeeld: domicilieverlening wwft',
+      vraagTitels: {
+        wat: 'Welke vraag of situatie komt aan bod?',
+        wanneer: 'Sinds wanneer geldt dit, of vanaf wanneer?',
+        waar: 'Voor welke vorm van dienstverlening geldt het?',
+        prijs: 'Wat kost het, of wat kost niets doen?',
+        voor: 'Voor welke operators is dit relevant?',
+        bijzonder: 'Wat gaat er in de praktijk vaak mis?'
+      },
+      vragen: {
+        wat: 'Bijvoorbeeld: Operators vragen wanneer een virtual office onder de Wwft valt en wat ze dan moeten vastleggen bij een nieuwe klant.',
+        wanneer: 'Bijvoorbeeld: De Wwft geldt al. De AMLR geldt vanaf 10 juli 2027. Vanaf dan gelden extra eisen aan de dossiervorming.',
+        waar: 'Bijvoorbeeld: Voor coworkingspaces, serviced offices en virtual offices die een adres beschikbaar stellen voor inschrijving.',
+        prijs: 'Bijvoorbeeld: Een boete kan oplopen tot honderdduizenden euro. De gratis KYC-check van Certo KYC kost niets.',
+        voor: 'Bijvoorbeeld: Voor eigenaren en compliance medewerkers van coworkingspaces en kantoorverhuurders.',
+        bijzonder: 'Bijvoorbeeld: Het dossier is vaak onvolledig, bijvoorbeeld zonder bewijs van het adres of zonder UBO-beoordeling.'
+      },
+      beeldbank: 'Optioneel: wat staat er op de afbeeldingen? Bijvoorbeeld: werkplek in een coworkingspace, een dossier op een laptop'
+    },
     fields: {
       title: 'Titel',
       status: 'Status',

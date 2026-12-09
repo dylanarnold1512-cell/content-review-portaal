@@ -196,6 +196,8 @@
     try {
       const data = await apiBb('/' + clientId + '/beeldbank');
       tekenLijst(data.afbeeldingen || []);
+      const hint = el('bbHint');
+      if (hint && data.voorbeeldHint) hint.placeholder = data.voorbeeldHint;
     } catch (err) {
       const lijst = el('bbLijst');
       if (lijst) lijst.innerHTML = '<tr><td colspan="4" class="kd-leeg">De lijst laadt even niet.</td></tr>';
