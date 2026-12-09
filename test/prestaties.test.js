@@ -303,3 +303,16 @@ test('Overlapcontrole telt ook Pagr. pagina\'s met zoekwoorden mee', () => {
   assert.equal(o.voorbeelden[0].blogs.length, 2);
   assert.match(o.voorbeelden[0].blogs[1].titel, /^Pagina \/badkamer-verbouwen-haarlem/);
 });
+
+test('alleenPagrPaginas laat blogs en de voorpagina buiten de overlapcontrole', () => {
+  const { alleenPagrPaginas } = require('../src/services/prestaties');
+  const rijen = [
+    { url: 'https://hirs.nl/cv-ketel-vervangen/', zoekwoorden: '[]' },
+    { url: 'https://hirs.nl/blog/cv-ketel-vervangen-wanneer/', zoekwoorden: '[]' },
+    { url: 'https://hirs.nl/', zoekwoorden: '[]' }
+  ];
+  const uit = alleenPagrPaginas(rijen, new Set(['/cv-ketel-vervangen']));
+  assert.equal(uit.length, 1);
+  assert.equal(uit[0].url, 'https://hirs.nl/cv-ketel-vervangen/');
+  assert.equal(alleenPagrPaginas(rijen, new Set()).length, 0);
+});
