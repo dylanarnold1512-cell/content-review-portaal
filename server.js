@@ -7,6 +7,8 @@ const adminRoutes = require('./src/routes/admin');
 const lpRoutes = require('./src/routes/lp');
 const lpKloonRoutes = require('./src/routes/lpKloon');
 const shareRoutes = require('./src/routes/share');
+const cover = require('./src/services/cover');
+const crypto = require('crypto');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -29,6 +31,23 @@ app.use(
   })
 );
 
+// Coverdienst voor Blogr. (n8n haalt hier de cover op en uploadt hem naar het CMS van de klant).
+// Beveiligd met COVER_KEY: zonder de juiste sleutel geeft dit eindpunt niets terug.
+app.get('/cover.png', (req, res) => {
+  const sleutel = process.env.COVER_KEY || '';
+  const gegeven = String(req.query.sleutel || '');
+  const a = Buffer.from(sleutel);
+  const b = Buffer.from(gegeven);
+  if (!sleutel || a.length !== b.length || !crypto.timingSafeEqual(a, b)) return res.status(404).end();
+  try {
+    const png = cover.maakPng({ type: String(req.query.type || 'donker'), symbool: String(req.query.symbool || 'adres'), seed: String(req.query.seed || '') });
+    res.set('Content-Type', 'image/png');
+    res.set('Cache-Control', 'no-store');
+    return res.send(png);
+  } catch (e) {
+    return res.status(500).end();
+  }
+});
 app.use('/api/admin', adminRoutes);
 app.use('/api/lp/kloon', lpKloonRoutes); // moet voor /api/lp staan
 app.use('/api/lp', lpRoutes);
