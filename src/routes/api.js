@@ -14,6 +14,7 @@ const beeldbankService = require('../services/beeldbank');
 const ideeblogService = require('../services/ideeblog');
 const { voorbeeldenVoor } = require('../config/voorbeelden');
 const blogTekstService = require('../services/blogTekst');
+const blogFotoUpload = require('../services/blogFotoUpload');
 const publicerenService = require('../services/publiceren');
 const publicatieMoment = require('../services/publicatieMoment');
 const documentTekst = require('../services/documentTekst');
@@ -332,6 +333,21 @@ router.put('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
     if (!beeld.ok) return res.status(502).json({ error: 'De foto kon niet worden opgehaald. Probeer het zo nog eens.' });
     const uit = await blogTekstService.fotoZet(t.config.naam, t.item.wordpressPostId, { dataBase64: beeld.buffer.toString('base64'), mime: beeld.mime, bestandsnaam: rij.bestandsnaam || 'blogfoto.jpg', alt: rij.alt });
     res.json({ ok: true, url: uit.url || '', alt: uit.alt || '' });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Eigen foto uploaden bij een eigen idee dat nog niet live staat. De foto komt ook in de beeldbank (zie
+// src/services/blogFotoUpload.js).
+router.post('/:clientId/items/:pageId/foto/upload', requireLogin, async (req, res) => {
+  try {
+    const t = await tekstToegestaan(req, res);
+    if (!t) return;
+    if (!(await beeldbankService.beeldbankAan(t.config))) return res.status(404).json({ error: 'De beeldbank staat niet aan voor deze klant.' });
+    const uit = await blogFotoUpload.uploadBijBlog(t.config.naam, t.item.wordpressPostId, t.item.titel, req.body || {});
+    if (!uit.ok) return res.status(uit.status || 400).json({ error: uit.error });
+    res.json(uit);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
   }

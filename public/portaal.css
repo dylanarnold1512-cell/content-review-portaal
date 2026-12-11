@@ -1407,3 +1407,4 @@ textarea.ib-veld.ib-veld-kort { min-height: 0; font-size: 15px; padding: 12px 14
 
 /* Vaste onderdelen van een blog (bijvoorbeeld het contactblok): zichtbaar, maar niet te bewerken */
 .bt-tekst .bt-vast { display: block; margin: 14px 0; padding: 12px 14px; border: 1px dashed #b9bfc9; border-radius: 8px; background: #f3f4f6; color: #5b6472; font-size: 14px; line-height: 1.4; user-select: none; cursor: default; }
+.bf-knoppen { display: flex; flex-wrap: wrap; gap: 8px; }
