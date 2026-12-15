@@ -7,6 +7,7 @@
 const N8N_BASE_URL = (process.env.N8N_BASE_URL || 'https://n8n.advertisr.nl').replace(/\/+$/, '');
 const PUNTEN_TABLE_ID = process.env.N8N_AGENT_ACTIEPUNTEN_TABLE_ID || 'L5QE16ahxRM0sYCJ';
 const KENNIS_TABLE_ID = process.env.N8N_AGENT_KLANTKENNIS_TABLE_ID || 'Bxw6HFaTv801OUOd';
+const RAPPORTEN_TABLE_ID = process.env.N8N_AGENT_RAPPORTEN_TABLE_ID || 'Rjj8lYmgvjGHHr8Y';
 const GESCHIEDENIS_TABLE_ID = process.env.N8N_AGENT_GESCHIEDENIS_TABLE_ID || '2rBUNJ9uhzN22nD0';
 
 const STATUSSEN = ['open', 'gedaan', 'afgewezen', 'verlopen'];
@@ -172,4 +173,33 @@ async function zetStatus(sleutel, { status, afwijsreden, door }) {
   }
 }
 
-module.exports = { lijst, notities, beantwoord, zetStatus, STATUSSEN, PRIORITEITEN, normaliseer, sorteer };
+// Wekelijkse rapporten: de n8n workflow "Google Ads agent Rapport" zet per klant en week een rij in
+// de tabel agent_rapporten. De kolom "inhoud" is het volledige rapport als JSON tekst.
+function rapportRij(r) {
+  return { sleutel: r.sleutel || '', klant: r.klant || '', weekTot: r.week_tot || '', gemaakt: r.gemaakt || '', titel: r.titel || '' };
+}
+
+async function rapporten() {
+  const rijen = [];
+  let cursor;
+  do {
+    const q = new URLSearchParams({ limit: '250' });
+    if (cursor) q.set('cursor', cursor);
+    const res = await n8n(RAPPORTEN_TABLE_ID, `/rows?${q.toString()}`);
+    rijen.push(...(res.data || []));
+    cursor = res.nextCursor || undefined;
+  } while (cursor);
+  return rijen.map(rapportRij).filter((r) => r.sleutel)
+    .sort((a, b) => String(b.weekTot).localeCompare(String(a.weekTot)) || a.klant.localeCompare(b.klant));
+}
+
+// Geeft het hele rapport terug als object, of null als de sleutel niet bestaat.
+async function rapport(sleutel) {
+  if (!sleutel) throw new Error('Sleutel ontbreekt.');
+  const q = new URLSearchParams({ limit: '1', filter: JSON.stringify(filterEq(['sleutel', sleutel])) });
+  const rijen = (await n8n(RAPPORTEN_TABLE_ID, `/rows?${q.toString()}`)).data || [];
+  if (!rijen.length) return null;
+  try { return JSON.parse(rijen[0].inhoud || '{}'); } catch (_) { throw new Error('Het rapport is niet leesbaar opgeslagen.'); }
+}
+
+module.exports = { lijst, notities, beantwoord, zetStatus, rapporten, rapport, STATUSSEN, PRIORITEITEN, normaliseer, sorteer, rapportRij };
