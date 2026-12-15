@@ -52,3 +52,9 @@
 .gaa-vraag-tekst { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 .gaa-opties { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; font-size: 13px; }
 .gaa-antwoord { width: 100%; font: inherit; font-size: 13px; padding: 8px 10px; border: 1px solid var(--p-rand-sterk); border-radius: var(--p-hoek-m); margin-bottom: 8px; box-sizing: border-box; }
+
+.gaa-rapporten { margin: 0 0 16px; }
+.gaa-rapporten h2 { font-size: 15px; margin: 0 0 4px; }
+.gaa-rapport { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--p-tekst); border-radius: var(--p-hoek-m); box-shadow: var(--p-schaduw); padding: 12px 14px; margin-bottom: 8px; }
+.gaa-rapport-tekst { flex: 1 1 320px; min-width: 0; }
+.gaa-rapport .gaa-knop { text-decoration: none; display: inline-block; }

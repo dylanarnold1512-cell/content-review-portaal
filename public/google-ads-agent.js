@@ -43,14 +43,20 @@
     return (n.vragen || []).filter((v) => (!klant || v.klant === klant) && !beantwoord.has(`${v.klant}|${v.id}`));
   }
 
-  const model = { filterPunten, telTegels, klanten, observatiesVoor, openVragen };
+  // Rapporten voor de gekozen klant, nieuwste week eerst. Zonder gekozen klant: allemaal.
+  function rapportenVoor(rapporten, klant) {
+    return (rapporten || []).filter((r) => !klant || r.klant === klant)
+      .sort((a, b) => String(b.weekTot).localeCompare(String(a.weekTot)) || String(a.klant).localeCompare(String(b.klant)));
+  }
+
+  const model = { filterPunten, telTegels, klanten, observatiesVoor, openVragen, rapportenVoor };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
   const e = (t) => escapeHtmlAdmin(String(t === undefined || t === null ? '' : t));
   const STATUS_LABEL = { open: 'Open', gedaan: 'Gedaan', afgewezen: 'Afgewezen', verlopen: 'Verlopen' };
   const RAIL = { Hoog: 'gaa-rail-hoog', Middel: 'gaa-rail-middel', Laag: 'gaa-rail-laag' };
-  const staat = { punten: null, notities: { observaties: [], vragen: [], antwoorden: [] }, notitiesOpen: false, keuze: {}, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
+  const staat = { rapporten: [], rapportenAlles: false, punten: null, notities: { observaties: [], vragen: [], antwoorden: [] }, notitiesOpen: false, keuze: {}, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
 
   function opties(lijst, gekozen, leeg) {
     return `<option value="">${e(leeg)}</option>` + lijst.map((w) => `<option value="${e(w)}" ${w === gekozen ? 'selected' : ''}>${e(w)}</option>`).join('');
@@ -139,12 +145,29 @@
     </div>`;
   }
 
+  function rapportenHtml() {
+    const alle = rapportenVoor(staat.rapporten, staat.filter.klant);
+    if (!alle.length) return '';
+    const getoond = staat.rapportenAlles ? alle : alle.slice(0, 4);
+    const url = (r, dl) => `/api/admin/google-ads-agent/rapporten/document?${dl ? 'download=1&' : ''}sleutel=${encodeURIComponent(r.sleutel)}`;
+    const rij = (r) => `<div class="gaa-rapport">
+      <div class="gaa-rapport-tekst"><div class="gaa-titel">${e(r.titel || 'Rapport')}</div><div class="gaa-tags"><span class="gaa-tag gaa-tag-klant">${e(r.klant)}</span><span class="gaa-tag">Week tot ${e(datum(r.weekTot))}</span><span class="gaa-tag">Gemaakt ${e(datum(r.gemaakt))}</span></div></div>
+      <div class="gaa-acties"><a class="gaa-knop gaa-knop-goed" href="${e(url(r, false))}" target="_blank" rel="noopener">Openen</a><a class="gaa-knop" href="${e(url(r, true))}">Downloaden</a></div>
+    </div>`;
+    return `<div class="gaa-rapporten"><h2>Weekrapporten (${alle.length})</h2>
+      <p class="gaa-uitleg">Elke maandag een rapport per klant: oordeel op vier weken, signalen van de laatste week en het effect van je wijzigingen. Openen en daar afdrukken geeft een PDF.</p>
+      ${getoond.map(rij).join('')}
+      ${alle.length > 4 ? `<button type="button" class="gaa-knop" data-alle-rapporten="1">${staat.rapportenAlles ? 'Toon minder' : `Toon alle ${alle.length} rapporten`}</button>` : ''}
+    </div>`;
+  }
+
   function teken() {
     const root = document.getElementById('viewGoogleadsagent');
     const gefilterd = filterPunten(staat.punten, staat.filter);
     root.innerHTML = `<div class="p-pagina gaa-pagina">
       <div class="p-ov-kop"><div><h1>Google Ads agent</h1><p>Actiepunten uit de cijfers van het account. Klik op de i voor de onderbouwing. Een afgewezen punt komt niet terug zonder nieuw bewijs.</p></div></div>
       ${staat.melding ? `<div class="admin-error">${e(staat.melding)}</div>` : ''}
+      ${rapportenHtml()}
       ${tegelsHtml()}
       ${vragenHtml()}
       ${notitiesHtml()}
@@ -197,6 +220,7 @@
       }
       teken();
     }));
+    root.querySelectorAll('[data-alle-rapporten]').forEach((b) => b.addEventListener('click', () => { staat.rapportenAlles = !staat.rapportenAlles; teken(); }));
     root.querySelectorAll('[data-notities]').forEach((b) => b.addEventListener('click', () => { staat.notitiesOpen = !staat.notitiesOpen; teken(); }));
     root.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { staat.filter[s.dataset.filter] = s.value; teken(); }));
     const zoek = root.querySelector('#gaaZoek');
@@ -229,6 +253,8 @@
       staat.punten = data.punten;
       staat.notities = data.notities || { observaties: [], vragen: [], antwoorden: [] };
       staat.melding = '';
+      // De rapporten zijn een extra: ontbreekt de tabel of de koppeling, dan blijven de punten gewoon zichtbaar.
+      try { staat.rapporten = (await adminApi('/google-ads-agent/rapporten')).rapporten || []; } catch (_) { /* negeren */ }
       // Eerste keer: kies de enige klant als er maar een is, zodat de tegels meteen kloppen.
       const k = klanten(staat.punten);
       if (!staat.filter.klant && k.length === 1) staat.filter.klant = k[0];

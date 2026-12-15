@@ -10,6 +10,7 @@ const intakeService = require('../services/intake');
 const onboardingService = require('../services/onboarding');
 const backlogService = require('../services/backlog');
 const googleAdsAgent = require('../services/googleAdsAgent');
+const rapportDocument = require('../services/rapportDocument');
 const lpKlantgegevens = require('../lp/klantgegevens');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const cockpitService = require('../services/cockpit');
@@ -658,6 +659,34 @@ router.post('/google-ads-agent/status', requireAdmin, async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     res.status(400).json({ error: err.message });
+  }
+});
+
+// Wekelijkse rapporten van de agent: lijst, en een net document om te openen of te downloaden.
+router.get('/google-ads-agent/rapporten', requireAdmin, async (req, res) => {
+  try {
+    res.json({ rapporten: await googleAdsAgent.rapporten() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/google-ads-agent/rapporten/document', requireAdmin, async (req, res) => {
+  try {
+    const sleutel = String(req.query.sleutel || '');
+    const data = await googleAdsAgent.rapport(sleutel);
+    if (!data) return res.status(404).type('text/plain').send('Dit rapport bestaat niet (meer).');
+    const download = req.query.download === '1';
+    const html = rapportDocument.rapportHtml(data, {
+      download,
+      downloadUrl: `/api/admin/google-ads-agent/rapporten/document?download=1&sleutel=${encodeURIComponent(sleutel)}`
+    });
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'no-store');
+    if (download) res.set('Content-Disposition', `attachment; filename="${rapportDocument.bestandsnaam(data)}"`);
+    res.send(html);
+  } catch (err) {
+    res.status(500).type('text/plain').send(err.message);
   }
 });
 
