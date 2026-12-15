@@ -58,3 +58,26 @@
 .gaa-rapport { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--p-tekst); border-radius: var(--p-hoek-m); box-shadow: var(--p-schaduw); padding: 12px 14px; margin-bottom: 8px; }
 .gaa-rapport-tekst { flex: 1 1 320px; min-width: 0; }
 .gaa-rapport .gaa-knop { text-decoration: none; display: inline-block; }
+
+.gaa-ov { background: #fff; border: 1px solid var(--border); border-radius: var(--p-hoek); box-shadow: var(--p-schaduw); padding: 18px 20px; margin: 0 0 16px; }
+.gaa-ov-kop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.gaa-ov-klant { font-size: 12px; color: var(--p-tekst-zacht); }
+.gaa-ov-groot { font-size: 22px; font-weight: 600; margin-top: 2px; }
+.gaa-ov-groot .gaa-vaag { font-size: 13px; font-weight: 400; margin-left: 8px; }
+.gaa-ov-tekst { font-size: 14px; line-height: 1.5; margin: 10px 0 14px; }
+.gaa-ov-waarsch { background: #fff6e5; border: 1px solid #f0d28c; border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+.gaa-ov-kolommen { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; }
+.gaa-ov h3 { font-size: 13px; color: var(--p-tekst-zacht); margin: 0 0 6px; }
+.gaa-ov-rij { display: grid; grid-template-columns: 1fr auto auto 110px; gap: 10px; padding: 7px 8px; border-bottom: 1px solid var(--border); font-size: 13px; align-items: center; }
+.gaa-ov-rij.gaa-ov-slecht { background: #fdf1f0; }
+.gaa-ov-naam { font-weight: 600; }
+.gaa-ov-getal { color: var(--p-tekst-zacht); text-align: right; white-space: nowrap; }
+.gaa-ov-uit { text-align: right; white-space: nowrap; }
+.gaa-goed { color: var(--p-goed); font-weight: 600; }
+.gaa-slecht { color: var(--p-fout); font-weight: 600; }
+.gaa-vaag { color: var(--p-tekst-vaag); }
+.gaa-doe { padding-left: 20px; margin: 0; font-size: 13px; }
+.gaa-doe li { margin-bottom: 10px; }
+.gaa-doe span { display: block; color: var(--p-tekst-zacht); margin-top: 2px; }
+.gaa-oud { margin-top: 24px; }
+@media (max-width: 800px) { .gaa-ov-kolommen { grid-template-columns: 1fr; } }

@@ -56,7 +56,7 @@
   const e = (t) => escapeHtmlAdmin(String(t === undefined || t === null ? '' : t));
   const STATUS_LABEL = { open: 'Open', gedaan: 'Gedaan', afgewezen: 'Afgewezen', verlopen: 'Verlopen' };
   const RAIL = { Hoog: 'gaa-rail-hoog', Middel: 'gaa-rail-middel', Laag: 'gaa-rail-laag' };
-  const staat = { rapporten: [], rapportenAlles: false, punten: null, notities: { observaties: [], vragen: [], antwoorden: [] }, notitiesOpen: false, keuze: {}, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
+  const staat = { oudOpen: false, rapporten: [], rapportenAlles: false, punten: null, notities: { observaties: [], vragen: [], antwoorden: [] }, notitiesOpen: false, keuze: {}, filter: { klant: '', status: 'open', prioriteit: '', soort: '', zoek: '' }, melding: '', open: {} };
 
   function opties(lijst, gekozen, leeg) {
     return `<option value="">${e(leeg)}</option>` + lijst.map((w) => `<option value="${e(w)}" ${w === gekozen ? 'selected' : ''}>${e(w)}</option>`).join('');
@@ -145,6 +145,38 @@
     </div>`;
   }
 
+  const euroF = (n) => `€${new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 }).format(Math.abs(Math.round(Number(n) || 0)))}`;
+  const roasF = (n) => new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
+  function uitkomst(w) {
+    const x = Math.round(Number(w) || 0);
+    return x < 0 ? `<span class="gaa-slecht">verlies ${euroF(x)}</span>` : (x > 0 ? `<span class="gaa-goed">winst ${euroF(x)}</span>` : 'nul');
+  }
+
+  // Een oogopslag: per klant het laatste rapport. Eerst waar het misgaat (verlies, grootste bovenaan), dan wat nu moet.
+  function overzichtHtml() {
+    const alle = rapportenVoor(staat.rapporten, staat.filter.klant);
+    const perKlant = [];
+    const gezien = new Set();
+    for (const r of alle) { if (!gezien.has(r.klant) && r.kort) { gezien.add(r.klant); perKlant.push(r); } }
+    return perKlant.map((r) => {
+      const k = r.kort;
+      const camps = [...k.campagnes].sort((a, b) => (a.genoegData === b.genoegData ? a.winst - b.winst : (a.genoegData ? -1 : 1)));
+      const rij = (c) => `<div class="gaa-ov-rij ${c.genoegData && c.winst < 0 ? 'gaa-ov-slecht' : ''}">
+        <span class="gaa-ov-naam">${e(c.naam)}</span><span class="gaa-ov-getal">${euroF(c.kosten)}</span><span class="gaa-ov-getal">ROAS ${roasF(c.roas)}</span>
+        <span class="gaa-ov-uit">${c.genoegData ? uitkomst(c.winst) : '<span class="gaa-vaag">te weinig data</span>'}</span></div>`;
+      const doe = k.doeNu.length ? `<ol class="gaa-doe">${k.doeNu.map((d) => `<li><strong>${e(d.opdracht)}</strong>${d.letOp ? `<span>${e(d.letOp)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="gaa-vaag">Geen actie nodig.</p>';
+      return `<div class="gaa-ov">
+        <div class="gaa-ov-kop"><div><div class="gaa-ov-klant">${e(r.klant)} · laatste 4 weken, tot ${e(datum(r.weekTot))}</div><div class="gaa-ov-groot">${uitkomst(k.account.winst)} <span class="gaa-vaag">ROAS ${roasF(k.account.roas)} bij omslag ${roasF(k.omslag)}</span></div></div>
+          <div class="gaa-acties"><a class="gaa-knop gaa-knop-goed" href="/api/admin/google-ads-agent/rapporten/document?sleutel=${encodeURIComponent(r.sleutel)}" target="_blank" rel="noopener">Volledig rapport</a></div></div>
+        <p class="gaa-ov-tekst">${e(k.conclusie)}</p>
+        ${k.letOp ? '<p class="gaa-ov-waarsch">Let op: in dit rapport staan getallen die niet in de cijfers voorkomen. Open het rapport voor de controle.</p>' : ''}
+        <div class="gaa-ov-kolommen">
+          <div><h3>Waar het misgaat en loopt</h3>${camps.map(rij).join('')}</div>
+          <div><h3>Doe nu</h3>${doe}</div>
+        </div></div>`;
+    }).join('');
+  }
+
   function rapportenHtml() {
     const alle = rapportenVoor(staat.rapporten, staat.filter.klant);
     if (!alle.length) return '';
@@ -161,19 +193,27 @@
     </div>`;
   }
 
+  function filterKlantHtml() {
+    const lijst = [...new Set([...klanten(staat.punten), ...staat.rapporten.map((r) => r.klant)].filter(Boolean))].sort();
+    if (lijst.length < 2) return '';
+    return `<div class="gaa-filters"><label class="gaa-filter"><span>Klant</span><select data-filter="klant">${opties(lijst, staat.filter.klant, 'Alle klanten')}</select></label></div>`;
+  }
+
   function teken() {
     const root = document.getElementById('viewGoogleadsagent');
     const gefilterd = filterPunten(staat.punten, staat.filter);
     root.innerHTML = `<div class="p-pagina gaa-pagina">
-      <div class="p-ov-kop"><div><h1>Google Ads agent</h1><p>Actiepunten uit de cijfers van het account. Klik op de i voor de onderbouwing. Een afgewezen punt komt niet terug zonder nieuw bewijs.</p></div></div>
+      <div class="p-ov-kop"><div><h1>Google Ads agent</h1><p>Waar het misgaat en wat je nu doet, op basis van de laatste vier weken.</p></div></div>
       ${staat.melding ? `<div class="admin-error">${e(staat.melding)}</div>` : ''}
+      ${filterKlantHtml()}
+      ${overzichtHtml()}
       ${rapportenHtml()}
-      ${tegelsHtml()}
-      ${vragenHtml()}
-      ${notitiesHtml()}
-      ${filterHtml()}
-      <p class="gaa-aantal">${gefilterd.length} ${gefilterd.length === 1 ? 'punt' : 'punten'} getoond</p>
-      ${gefilterd.length ? gefilterd.map(puntHtml).join('') : '<p class="gaa-leeg">Geen punten met deze filters.</p>'}
+      <div class="gaa-oud">
+        <button type="button" class="gaa-knop" data-oud="1" aria-expanded="${staat.oudOpen}">${staat.oudOpen ? 'Verberg' : 'Toon'} losse actiepunten (${telTegels(staat.punten, staat.filter.klant).open} open)</button>
+        ${staat.oudOpen ? `${tegelsHtml()}${vragenHtml()}${notitiesHtml()}${filterHtml()}
+        <p class="gaa-aantal">${gefilterd.length} ${gefilterd.length === 1 ? 'punt' : 'punten'} getoond</p>
+        ${gefilterd.length ? gefilterd.map(puntHtml).join('') : '<p class="gaa-leeg">Geen punten met deze filters.</p>'}` : ''}
+      </div>
     </div>`;
     bind(root);
   }
@@ -221,6 +261,7 @@
       teken();
     }));
     root.querySelectorAll('[data-alle-rapporten]').forEach((b) => b.addEventListener('click', () => { staat.rapportenAlles = !staat.rapportenAlles; teken(); }));
+    root.querySelectorAll('[data-oud]').forEach((b) => b.addEventListener('click', () => { staat.oudOpen = !staat.oudOpen; teken(); }));
     root.querySelectorAll('[data-notities]').forEach((b) => b.addEventListener('click', () => { staat.notitiesOpen = !staat.notitiesOpen; teken(); }));
     root.querySelectorAll('[data-filter]').forEach((s) => s.addEventListener('change', () => { staat.filter[s.dataset.filter] = s.value; teken(); }));
     const zoek = root.querySelector('#gaaZoek');

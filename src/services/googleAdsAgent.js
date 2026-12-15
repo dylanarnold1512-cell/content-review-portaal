@@ -176,7 +176,25 @@ async function zetStatus(sleutel, { status, afwijsreden, door }) {
 // Wekelijkse rapporten: de n8n workflow "Google Ads agent Rapport" zet per klant en week een rij in
 // de tabel agent_rapporten. De kolom "inhoud" is het volledige rapport als JSON tekst.
 function rapportRij(r) {
-  return { sleutel: r.sleutel || '', klant: r.klant || '', weekTot: r.week_tot || '', gemaakt: r.gemaakt || '', titel: r.titel || '' };
+  return { sleutel: r.sleutel || '', klant: r.klant || '', weekTot: r.week_tot || '', gemaakt: r.gemaakt || '', titel: r.titel || '', kort: kortRapport(r.inhoud) };
+}
+
+// Alleen wat het overzicht in het portaal nodig heeft: conclusie, resultaat per campagne en wat nu moet.
+function kortRapport(inhoud) {
+  let r;
+  try { r = JSON.parse(inhoud || '{}'); } catch (_) { return null; }
+  const c = r.cijfers || {};
+  const t = r.tekst || {};
+  const a = (c.account && c.account.vier) || {};
+  const o = (c.account && c.account.vorige_vier) || {};
+  return {
+    conclusie: t.conclusie || '',
+    omslag: c.omslagpunt_roas,
+    account: { kosten: a.kosten, omzet: a.omzet, roas: a.roas, winst: a.winst, vorigeRoas: o.roas, vorigeWinst: o.winst },
+    campagnes: (c.campagnes || []).map((x) => ({ naam: x.naam, kosten: (x.vier || {}).kosten, roas: (x.vier || {}).roas, vorigeRoas: (x.vorige_vier || {}).roas, winst: (x.vier || {}).winst, genoegData: !!x.genoeg_data })),
+    doeNu: (t.doe_nu || []).map((x) => ({ opdracht: x.opdracht, letOp: x.let_op })),
+    letOp: ((r.controle || {}).getallen_niet_in_cijfers || []).length
+  };
 }
 
 async function rapporten() {
