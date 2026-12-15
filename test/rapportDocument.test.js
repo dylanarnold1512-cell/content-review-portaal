@@ -54,7 +54,17 @@ test('rapportenVoor filtert op klant en zet de nieuwste week bovenaan', () => {
   assert.strictEqual(model.rapportenVoor(l, '').length, 3);
 });
 
-test('lijstrij bevat geen inhoud', () => {
-  const r = service.rapportRij({ sleutel: 's', klant: 'k', week_tot: 'w', gemaakt: 'g', titel: 't', inhoud: '{"groot":1}' });
-  assert.deepStrictEqual(Object.keys(r).sort(), ['gemaakt', 'klant', 'sleutel', 'titel', 'weekTot']);
+test('lijstrij bevat een korte samenvatting en niet de hele inhoud', () => {
+  const r = service.rapportRij({ sleutel: 's', klant: 'k', week_tot: 'w', gemaakt: 'g', titel: 't', inhoud: JSON.stringify(rapport) });
+  assert.deepStrictEqual(Object.keys(r).sort(), ['gemaakt', 'klant', 'kort', 'sleutel', 'titel', 'weekTot']);
+  assert.strictEqual(r.kort.conclusie, 'Het account maakt over vier weken verlies.');
+  assert.strictEqual(r.kort.account.winst, -247);
+  assert.strictEqual(r.kort.campagnes.length, 2);
+  assert.strictEqual(r.kort.campagnes[1].genoegData, false);
+  assert.strictEqual(r.kort.doeNu[0].opdracht, 'Sluit Onis Libbey uit.');
+  assert.strictEqual(r.kort.letOp, 1);
+});
+
+test('een kapotte inhoud geeft geen fout in de lijst', () => {
+  assert.strictEqual(service.rapportRij({ sleutel: 's', inhoud: 'geen json' }).kort, null);
 });
