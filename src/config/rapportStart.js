@@ -13,7 +13,7 @@ const ORGANISATIES = [
     workflowId: 'emBzCd7U5jHZzK0s',
     formPad: 'advertisr-rapportage',
     klantLabel: 'Klant',
-    klanten: ['Roots', 'BalkonMonteur', 'Relatiebureau', 'StartDock', 'Basecamp Utrecht'],
+    klanten: ['Roots', 'BalkonMonteur', 'Relatiebureau', 'StartDock'],
     maandLabel: MAAND,
     jaarLabel: JAAR,
     velden: [
@@ -64,7 +64,7 @@ const ORGANISATIES = [
     workflowId: '2tEYqFw97hucE6v9',
     formPad: 'hot-rapportage',
     klantLabel: 'Domein',
-    klanten: ['Data Talents', 'Dev Talents', 'Digital Talents', 'Engi Talents', 'Business Solutions Talents', 'Integration & Application Talents', 'IT Infra Talents', 'IT Test Talents', 'HR Talents', 'Leadership Talents', 'L&D Talents', 'Project & Change Talents', 'Public Talents', 'AI Talents', 'SMC Amsterdam', 'SMC Rotterdam', 'StartDock', 'Basecamp Utrecht', 'Solar Strategy'],
+    klanten: ['Data Talents', 'Dev Talents', 'Digital Talents', 'Engi Talents', 'Business Solutions Talents', 'Integration & Application Talents', 'IT Infra Talents', 'IT Test Talents', 'HR Talents', 'Leadership Talents', 'L&D Talents', 'Project & Change Talents', 'Public Talents', 'AI Talents', 'SMC Amsterdam', 'SMC Rotterdam', 'StartDock', 'Solar Strategy'],
     maandLabel: MAAND,
     jaarLabel: JAAR,
     velden: [

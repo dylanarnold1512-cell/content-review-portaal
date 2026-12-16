@@ -629,7 +629,8 @@ async function bouwCockpit() {
   const clientsRijVan = (inst) => clientsRijen.find((r) => String(r.portaal_slug || '').trim() === inst.id) || clientsRijen.find((r) => zelfdeKlant(r.client_name, inst.naam)) || null;
   const steekproefKandidaten = [];
 
-  const klanten = await Promise.all(instellingen.map(async (inst) => {
+  // Een beëindigde klant staat niet meer in de cockpit. Via Instellingen kan hij nog terug.
+  const klanten = await Promise.all(instellingen.filter((i) => i.klantstatus !== 'beëindigd').map(async (inst) => {
     const config = getClient(inst.id);
     const rij = { id: inst.id, naam: inst.naam, producten: inst.producten, klantstatus: inst.klantstatus, signalen: [], laatstePublicatie: null };
     if (inst.klantstatus !== 'actief') return { ...rij, kleur: 'uit', samenvatting: inst.klantstatus === 'gepauzeerd' ? 'Gepauzeerd' : 'Beëindigd' };

@@ -24,7 +24,6 @@ const BEWAAKTE_WORKFLOWS = [
   { id: 'OFaqM2j9kr7LsjL1', naam: 'Kannibalisatie (wekelijks)', component: 'kannibalisatie', maxUren: 8 * 24 },
   { id: 'c3ijN25FN8Dm2X8M', naam: 'Linkbeheer (wekelijks)', component: 'links', maxUren: 8 * 24 },
   { id: '8GpVS5PUXC9sDPeb', naam: 'AI meting (wekelijks, maandag)', component: 'ai_meting', maxUren: 8 * 24 },
-  { id: 'jRS3dJpkQCDkJbuE', naam: 'Basecamp publicatie sync (dagelijks)', component: 'publicatie', maxUren: 36 },
   { id: 'fSzlxcOugBitYc8P', naam: 'PPExport publicatie sync (uurlijks)', component: 'publicatie', maxUren: 6 },
   { id: 'vSTJQb8L9tjUGMfu', naam: 'Prestatie orchestrator (dagelijks)', component: 'prestaties', maxUren: 36 },
   { id: 'WnrIvt3dEWeT0gCf', naam: 'Kwaliteitscheck (dagelijks)', component: 'techniek', maxUren: 36 }
