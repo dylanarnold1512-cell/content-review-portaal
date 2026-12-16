@@ -59,9 +59,11 @@ function kpiBlok(account, omslag) {
 
 function campagneTabel(campagnes) {
   const rijen = lijst(campagnes).map((c) => {
-    const v = c.vier || {};
+    const twaalf = c.oordeel_op === 'twaalf weken';
+    const v = twaalf ? (c.twaalf_weken || {}) : (c.vier || {});
     const o = c.vorige_vier || {};
-    const oordeel = c.genoeg_data ? winst(v.winst) : '<span class="vaag">te weinig data</span>';
+    const heeftOordeel = c.oordeel_op ? c.oordeel_op !== 'te weinig data' : c.genoeg_data;
+    const oordeel = heeftOordeel ? `${winst(v.winst)}${twaalf ? ' <span class="vaag">(12 weken)</span>' : ''}` : '<span class="vaag">te weinig data</span>';
     return `<tr>
       <td class="naam">${esc(c.naam)}</td>
       <td class="r">${euro(v.kosten)}</td><td class="r">${euro(v.omzet)}</td><td class="r">${dec(v.conv)}</td>
@@ -71,9 +73,9 @@ function campagneTabel(campagnes) {
   }).join('');
   if (!rijen) return '';
   return `<div class="scroll"><table>
-    <thead><tr><th>Campagne</th><th class="r">Uitgaven</th><th class="r">Omzet</th><th class="r">Conv.</th><th class="r">ROAS</th><th class="r">ROAS vorige 4 wkn</th><th class="r">CPC</th><th class="r">Conv.perc.</th><th class="r">Orderwaarde</th><th>Resultaat 4 weken</th></tr></thead>
+    <thead><tr><th>Campagne</th><th class="r">Uitgaven</th><th class="r">Omzet</th><th class="r">Conv.</th><th class="r">ROAS</th><th class="r">ROAS vorige 4 wkn</th><th class="r">CPC</th><th class="r">Conv.perc.</th><th class="r">Orderwaarde</th><th>Resultaat</th></tr></thead>
     <tbody>${rijen}</tbody></table></div>
-    <p class="noot">Resultaat is omzet gedeeld door de btw, maal de marge, min de uitgaven. Een campagne met minder dan 20 conversies in vier weken krijgt geen oordeel.</p>`;
+    <p class="noot">Resultaat is omzet gedeeld door de btw, maal de marge, min de uitgaven. Een campagne met minder dan 20 conversies in vier weken wordt op twaalf weken beoordeeld. Heeft ze dan nog te weinig data, dan staat er geen oordeel.</p>`;
 }
 
 function weekTabel(account, weken) {
@@ -126,7 +128,7 @@ function bevindingen(b) {
 function doeNu(d) {
   const l = lijst(d);
   if (!l.length) return '';
-  return `<ol class="doe">${l.map((x) => `<li><strong>${esc(x.opdracht)}</strong>${x.let_op ? `<p>${esc(x.let_op)}</p>` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="doe">${l.map((x) => `<li><strong>${esc(x.opdracht)}</strong>${x.onderbouwing ? `<p>${esc(x.onderbouwing)}</p>` : ''}${x.let_op ? `<p class="vaag">${esc(x.let_op)}</p>` : ''}</li>`).join('')}</ol>`;
 }
 
 function nietAanraken(n) {
@@ -164,6 +166,52 @@ function merkenBlok(m) {
   const b = tabel('Merken met winst', m.winst);
   if (!a && !b) return '';
   return `${a}${b}<p class="noot">Over de afgelopen zes maanden. De marge per merk is niet bekend, daarom rekent dit met de marge van de hele webshop.</p>`;
+}
+
+
+function dieptetabel(titel, l, maanden) {
+  const rijen = lijst(l);
+  if (!rijen.length) return '';
+  const kopMaanden = lijst(maanden).map((m) => `<th class="r">${esc(m.slice(5))}/${esc(m.slice(2, 4))}</th>`).join('');
+  const perMaand = lijst(maanden).length && rijen.some((x) => Array.isArray(x.winst_per_maand));
+  const body = rijen.map((x) => `<tr><td class="naam">${esc(x.naam)}</td><td class="r">${euro(x.kosten)}</td><td class="r">${euro(x.omzet)}</td><td class="r">${roas(x.roas)}</td><td>${winst(x.winst)}</td>${perMaand ? lijst(x.winst_per_maand).map((w) => `<td class="r">${winst(w)}</td>`).join('') : ''}</tr>`).join('');
+  return `<h3>${esc(titel)}</h3><div class="scroll"><table><thead><tr><th>Onderdeel</th><th class="r">Uitgaven</th><th class="r">Omzet</th><th class="r">ROAS</th><th>Resultaat</th>${perMaand ? kopMaanden : ''}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function zoektermTabel(titel, l) {
+  const rijen = lijst(l);
+  if (!rijen.length) return '';
+  return `<h3>${esc(titel)}</h3><div class="scroll"><table><thead><tr><th>Zoekterm</th><th class="r">Uitgaven</th><th class="r">Aankopen</th><th>Resultaat</th></tr></thead><tbody>${rijen.map((x) => `<tr><td class="naam">${esc(x.naam)}</td><td class="r">${euro(x.kosten)}</td><td class="r">${dec(x.conv)}</td><td>${winst(x.winst)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+function diepteBlok(d) {
+  if (!d) return '';
+  const m = d.periode_maanden;
+  const nulP = d.producten_zonder_aankoop || {};
+  const z = d.zoektermen || {};
+  const delen = [
+    dieptetabel('Productgroepen met verlies', d.productgroepen_verlies, m),
+    dieptetabel('Merken met verlies', d.merken_verlies, m),
+    dieptetabel('Producten met verlies', d.producten_verlies),
+    nulP.aantal ? `<p><strong>${getal(nulP.aantal)} producten</strong> kregen €25 of meer uitgaven en leverden geen aankoop op, samen ${euro(nulP.kosten)} (deze en vorige maand).</p>${dieptetabel('Grootste producten zonder aankoop', nulP.grootste)}` : '',
+    z.aantal_zonder_aankoop ? `<p><strong>${euro(z.uitgaven_zonder_aankoop)}</strong> ging naar ${getal(z.aantal_zonder_aankoop)} zoektermen met €15 of meer uitgaven en geen aankoop. Dat is een deel van ${euro(z.uitgaven_in_overzicht)} aan zoektermen in het overzicht.</p>${zoektermTabel('Grootste zoektermen zonder aankoop', z.grootste_zonder_aankoop)}` : ''
+  ].join('');
+  return delen ? `${delen}<p class="noot">${esc(d.let_op || '')}</p>` : '';
+}
+
+function werktBlok(d) {
+  if (!d) return '';
+  const delen = [
+    dieptetabel('Productgroepen met winst', d.productgroepen_winst, d.periode_maanden),
+    dieptetabel('Merken met winst', d.merken_winst, d.periode_maanden),
+    dieptetabel('Producten met winst', d.producten_winst),
+    d.zoektermen ? zoektermTabel('Beste zoektermen', d.zoektermen.beste) : ''
+  ].join('');
+  return delen;
+}
+
+function ingeklapt(titel, inhoud) {
+  return inhoud ? `<section class="inklap"><details><summary>${esc(titel)}</summary>${inhoud}</details></section>` : '';
 }
 
 const CSS = `
@@ -210,8 +258,10 @@ ul.kaarten p { margin: 4px 0 0; font-size: 13px; color: var(--zacht); }
 .acties a, .acties button { font: inherit; font-size: 13px; padding: 6px 12px; border: 1px solid var(--tekst); background: var(--tekst); color: #fff; border-radius: 6px; cursor: pointer; text-decoration: none; }
 .acties a.licht { background: #fff; color: var(--tekst); }
 footer { margin-top: 32px; padding-top: 10px; border-top: 1px solid var(--rand); font-size: 12px; color: var(--vaag); }
+details summary { cursor: pointer; font-weight: 600; font-size: 15px; padding: 8px 0; }
+.inklap { border-top: 1px solid var(--rand); margin-top: 18px; }
 @media (max-width: 760px) { .blad { margin: 0; border: 0; border-radius: 0; padding: 22px 16px 32px; } .kpis { grid-template-columns: repeat(2, 1fr); } }
-@media print { body { background: #fff; } .blad { margin: 0; border: 0; padding: 0; max-width: none; } .acties { display: none; } section { break-inside: avoid-page; } table, ul.kaarten li { break-inside: avoid; } }
+@media print { details > *:not(summary) { display: block !important; } body { background: #fff; } .blad { margin: 0; border: 0; padding: 0; max-width: none; } .acties { display: none; } section { break-inside: avoid-page; } table, ul.kaarten li { break-inside: avoid; } }
 `;
 
 function rapportHtml(rapport, opties = {}) {
@@ -228,19 +278,23 @@ function rapportHtml(rapport, opties = {}) {
     ? ''
     : `<div class="acties">${opties.downloadUrl ? `<a class="licht" href="${esc(opties.downloadUrl)}">Downloaden</a>` : ''}<button type="button" onclick="window.print()">Afdrukken of opslaan als PDF</button></div>`;
 
+  const effecten = lijst(t.effect_wijzigingen);
   const delen = [
     sectie('Resultaat van de laatste vier weken', c.account ? kpiBlok(c.account, c.omslagpunt_roas) : ''),
     sectie('Per campagne', campagneTabel(c.campagnes)),
-    sectie('Wat zien we', bevindingen(t.bevindingen)),
-    sectie('Effect van wijzigingen', effectLijst(t.effect_wijzigingen) + wijzigingenTabel(c.wijzigingen)),
     sectie('Doe nu', doeNu(t.doe_nu)),
+    sectie('Waar het verlies zit', bevindingen(t.bevindingen) + diepteBlok(c.diepte)),
+    sectie('Wat goed werkt', werktBlok(c.diepte)),
     sectie('Niet aanraken', nietAanraken(t.niet_aanraken)),
+    effecten.length ? sectie('Effect van wijzigingen', effectLijst(effecten)) : '',
     sectie('Ideeen om te testen', ideeen(t.ideeen)),
     sectie('Vragen', vragen(t.vragen)),
-    sectie('Verloop per week', c.account ? weekTabel(c.account, c.weken) : ''),
-    sectie('Signalen van de laatste week', signalen(c.signalen)),
-    sectie('Merken', merkenBlok(c.merken))
+    ingeklapt('Alle wijzigingen van de afgelopen weken', wijzigingenTabel(c.wijzigingen)),
+    ingeklapt('Verloop per week', c.account ? weekTabel(c.account, c.weken) : ''),
+    ingeklapt('Signalen van de laatste week', signalen(c.signalen)),
+    ingeklapt('Merken over zes maanden', merkenBlok(c.merken))
   ].join('');
+
 
   return `<!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

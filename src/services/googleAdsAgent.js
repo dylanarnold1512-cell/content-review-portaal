@@ -191,8 +191,13 @@ function kortRapport(inhoud) {
     conclusie: t.conclusie || '',
     omslag: c.omslagpunt_roas,
     account: { kosten: a.kosten, omzet: a.omzet, roas: a.roas, winst: a.winst, vorigeRoas: o.roas, vorigeWinst: o.winst },
-    campagnes: (c.campagnes || []).map((x) => ({ naam: x.naam, kosten: (x.vier || {}).kosten, roas: (x.vier || {}).roas, vorigeRoas: (x.vorige_vier || {}).roas, winst: (x.vier || {}).winst, genoegData: !!x.genoeg_data })),
-    doeNu: (t.doe_nu || []).map((x) => ({ opdracht: x.opdracht, letOp: x.let_op })),
+    campagnes: (c.campagnes || []).map((x) => {
+      const twaalf = x.oordeel_op === 'twaalf weken';
+      const m = (twaalf ? x.twaalf_weken : x.vier) || {};
+      const oordeel = x.oordeel_op ? x.oordeel_op !== 'te weinig data' : !!x.genoeg_data;
+      return { naam: x.naam, kosten: m.kosten, roas: m.roas, vorigeRoas: (x.vorige_vier || {}).roas, winst: m.winst, genoegData: oordeel, periode: twaalf ? '12 weken' : '4 weken' };
+    }),
+    doeNu: (t.doe_nu || []).map((x) => ({ opdracht: x.opdracht, onderbouwing: x.onderbouwing || '', letOp: x.let_op })),
     letOp: ((r.controle || {}).getallen_niet_in_cijfers || []).length
   };
 }

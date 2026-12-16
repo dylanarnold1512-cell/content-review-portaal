@@ -163,8 +163,8 @@
       const camps = [...k.campagnes].sort((a, b) => (a.genoegData === b.genoegData ? a.winst - b.winst : (a.genoegData ? -1 : 1)));
       const rij = (c) => `<div class="gaa-ov-rij ${c.genoegData && c.winst < 0 ? 'gaa-ov-slecht' : ''}">
         <span class="gaa-ov-naam">${e(c.naam)}</span><span class="gaa-ov-getal">${euroF(c.kosten)}</span><span class="gaa-ov-getal">ROAS ${roasF(c.roas)}</span>
-        <span class="gaa-ov-uit">${c.genoegData ? uitkomst(c.winst) : '<span class="gaa-vaag">te weinig data</span>'}</span></div>`;
-      const doe = k.doeNu.length ? `<ol class="gaa-doe">${k.doeNu.map((d) => `<li><strong>${e(d.opdracht)}</strong>${d.letOp ? `<span>${e(d.letOp)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="gaa-vaag">Geen actie nodig.</p>';
+        <span class="gaa-ov-uit">${c.genoegData ? `${uitkomst(c.winst)}${c.periode === '12 weken' ? ' <span class="gaa-vaag">(12 wkn)</span>' : ''}` : '<span class="gaa-vaag">te weinig data</span>'}</span></div>`;
+      const doe = k.doeNu.length ? `<ol class="gaa-doe">${k.doeNu.map((d) => `<li><strong>${e(d.opdracht)}</strong>${d.onderbouwing ? `<span>${e(d.onderbouwing)}</span>` : ''}${d.letOp ? `<span class="gaa-vaag">${e(d.letOp)}</span>` : ''}</li>`).join('')}</ol>` : '<p class="gaa-vaag">Geen actie nodig.</p>';
       return `<div class="gaa-ov">
         <div class="gaa-ov-kop"><div><div class="gaa-ov-klant">${e(r.klant)} · laatste 4 weken, tot ${e(datum(r.weekTot))}</div><div class="gaa-ov-groot">${uitkomst(k.account.winst)} <span class="gaa-vaag">ROAS ${roasF(k.account.roas)} bij omslag ${roasF(k.omslag)}</span></div></div>
           <div class="gaa-acties"><a class="gaa-knop gaa-knop-goed" href="/api/admin/google-ads-agent/rapporten/document?sleutel=${encodeURIComponent(r.sleutel)}" target="_blank" rel="noopener">Volledig rapport</a></div></div>
