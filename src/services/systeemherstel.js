@@ -19,7 +19,6 @@ const MAX_LEEFTIJD_FOUT_UUR = 24;
 // dus een link kan dan dubbel of zonder de nieuwste controles worden geplaatst. Hun wekelijkse run is de herstart,
 // en een mislukte run blijft rood zodat Dylan het ziet.
 const HERSTARTBAAR = new Set([
-  'jRS3dJpkQCDkJbuE', // Basecamp publicatie sync
   'fSzlxcOugBitYc8P', // PPExport publicatie sync
   'vSTJQb8L9tjUGMfu', // Prestatie orchestrator
   'WnrIvt3dEWeT0gCf'  // Kwaliteitscheck
