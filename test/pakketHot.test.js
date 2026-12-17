@@ -23,3 +23,12 @@ test('GA4 acties per advertentiekanaal, alleen bij Talents en zonder zoekresulta
   assert.doesNotMatch(t, /view_search_results/);
   assert.strictEqual(sectieSiteActies('K-tainer', 2026, 11, nu, null), null);
 });
+
+test('Talents krijgt de eigen opdracht en het eigen voorbeeld', () => {
+  const { conceptSysteem } = require('../src/services/pakket');
+  const basis = { jaar: 2026, maand: 11, verdieping: {} };
+  assert.match(bouwTekst({ ...basis, klant: 'HR Talents' }), /HOUSE OF TALENTS/);
+  assert.doesNotMatch(bouwTekst({ ...basis, klant: 'K-tainer' }), /HOUSE OF TALENTS/);
+  assert.match(conceptSysteem('HR Talents'), /Verzonnen voorbeeld/);
+  assert.doesNotMatch(conceptSysteem('K-tainer'), /Verzonnen voorbeeld/);
+});

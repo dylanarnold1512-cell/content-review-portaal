@@ -101,7 +101,7 @@ Deze zinsvormen komen in de huidige rapporten te vaak terug en verraden dat het 
 
 ## Kanaalkoppen
 
-Gebruik dezelfde koppen als het rapport van vorige maand. Een kop met ondertitel ("Google Ads: sterkste kanaal voor directe actie") alleen als het rapport van die klant dat al doet. Bij House of Talents sluit je af met een korte alinea Overkoepelend van twee tot vier zinnen, zonder nieuwe cijfers.
+Gebruik dezelfde koppen als het rapport van vorige maand. Een kop met ondertitel ("Google Ads: sterkste kanaal voor directe actie") alleen als het rapport van die klant dat al doet.
 
 ## Lengte
 

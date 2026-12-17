@@ -399,7 +399,7 @@ const GA4_GROEPEN = [['Via Google Ads', ['Paid Search', 'Paid Shopping', 'Cross-
 const GA4_GEEN_ACTIE = /^(view_search_results|select_search_result|page_view|scroll|session_start|user_engagement|first_visit)$/;
 
 function sectieSiteActies(klant, jaar, maand, nu, voor) {
-  if (!/Talents$/.test(klant) || !nu || !Array.isArray(nu.channelEvents)) return null;
+  if (!isTalents(klant) || !nu || !Array.isArray(nu.channelEvents)) return null;
   const labels = {};
   [...((voor && voor.conversiedoelen) || []), ...(nu.conversiedoelen || [])].forEach((d) => { labels[d.eventName] = d.label; });
   const tel = (data, kanalen) => {
@@ -719,6 +719,21 @@ function haalNextSteps(tekst) {
 }
 
 // Vaste opdracht bovenaan elk pakket. Zo hoeft er in ChatGPT geen losse prompt bij en wordt de data diep gebruikt.
+const isTalents = (klant) => /Talents$/.test(String(klant || ''));
+
+// House of Talents: werving en selectie (midlancers), met een eigen opbouw. Gebaseerd op de verstuurde rapporten van november 2026.
+const OPDRACHT_HOT = [
+  'HOUSE OF TALENTS: ZO ZIJN DE LEARNINGS OPGEBOUWD (gaat voor op de opdracht hierboven als ze botsen)',
+  'Het doel is meestal sollicitaties van ervaren kandidaten via Google Ads en zichtbaarheid of aanvragen (whitepaper, test) via LinkedIn. Gebruik de woorden die bij de klant en het rapport horen, niet webshoptaal.',
+  'Opbouw: eerst Google Ads, dan LinkedIn Ads (alleen wat deze maand liep), daarna Next steps. Geen kopje Website en geen afsluiter Overkoepelend.',
+  'Binnen elk kanaal twee tot vier blokjes met een korte tussenkop die de conclusie zegt, bijvoorbeeld "Meer klikken, maar geen sollicitaties". Daaronder een of twee korte alinea\'s.',
+  'Google Ads: eerst het resultaat tegenover vorige maand (sollicitaties of conversies, kosten, klikken, klikprijs), dan per vacature of campagne wat opvalt, dan een paar echte zoekopdrachten tussen aanhalingstekens en of ze bij de functie passen.',
+  'LinkedIn Ads: eerst wat het opleverde, dan welke advertentie of vorm (beeld of video) wat deed, dan welke functies en ervaringsniveaus de advertenties aanklikten.',
+  'Wees eerlijk over wat de cijfers niet laten zien ("dat kunnen we niet met zekerheid zeggen", "bij deze aantallen heeft een conversie veel invloed"). Leg verbanden alleen als voorzichtige verklaring.',
+  'Noem wat we deze maand hebben gedaan alleen als het uit de wijzigingen, de context of de actiepunten blijkt.',
+  'Next steps: circa drie. Elk begint met een korte titelzin ("Zoekopdrachten gerichter maken."), dan wat we doen, het cijfer dat de aanleiding is en wanneer we vergelijken. Een strategische keuze die we samen met de klant maken (doelen, functies, budget) mag als een van de punten.'
+];
+
 const OPDRACHT = [
   'OPDRACHT VOOR CHATGPT (lees dit eerst)',
   'Schrijf de learnings en next steps van deze maand voor deze klant, in de schrijfstijl van Dylan en in de opbouw van het bijgevoegde rapport.',
@@ -1004,6 +1019,7 @@ function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, optie
   delen.push(kop || [`LEARNINGSPAKKET ${klant.toUpperCase()}, ${MAANDEN[maand - 1].toUpperCase()} ${jaar}`,
     'Dit pakket hoort bij het rapport met de maanddata. Het rapport is leidend: waar het platform minder conversies toont dan het rapport (bijvoorbeeld door handmatig toegevoegde conversies), is het verschil toegerekend aan een campagne en duidelijk als toegerekend gemarkeerd. Alle cijfers hieronder gaan over deze maand, tenzij erbij staat dat het vorige maand is.']);
   delen.push(opdracht || OPDRACHT);
+  if (!opdracht && isTalents(klant)) delen.push(OPDRACHT_HOT);
   delen.push(['CONTEXT VAN DYLAN', context && String(context).trim() ? String(context).trim() : 'Geen extra context aangegeven.']);
   (voorSecties || []).forEach((x) => { if (x) delen.push(x); });
   if (verloop) delen.push(verloop);
@@ -1057,7 +1073,8 @@ const CONCEPT_KOP = [
   'Dit is een ruw concept en geen eindtekst. ChatGPT: maak hier een versie 2.0 van op basis van alle data in dit pakket en het bijgevoegde rapport. Verbeter de zinsopbouw en woordkeuze en schrijf het in Dylans schrijfstijl. Controleer elk cijfer en elke bewering tegen de data, haal weg wat de data niet laat zien en vul aan waar de data meer vertelt. Gebruik dit concept alleen als ruwe basis.'
 ];
 
-function conceptSysteem() {
+function conceptSysteem(klant) {
+  const hot = isTalents(klant);
   return [
     'Je schrijft een ruw concept voor de learnings en next steps van een maandrapportage voor online marketing, op basis van het pakket dat de gebruiker plakt. Een ander model maakt er daarna een betere versie van, dus werk netjes maar hoef niet te polijsten.',
     '',
@@ -1076,18 +1093,18 @@ function conceptSysteem() {
     lees('schrijfwijzer-learnings.md'),
     '',
     'VOORBEELD VAN DE STIJL (andere klant en andere maand, gebruik de cijfers en feiten hieruit nooit)',
-    lees('voorbeeld-learnings.txt')
+    lees(hot ? 'voorbeeld-learnings-hot.txt' : 'voorbeeld-learnings.txt')
   ].join('\n');
 }
 
-async function schrijfConcept(pakketTekst) {
+async function schrijfConcept(pakketTekst, klant) {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) return { tekst: null, reden: 'OPENAI_API_KEY staat niet in Render, dus er is geen concept geschreven.' };
   try {
     const res = await fetch('https://api.openai.com/v1/responses', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model: process.env.OPENAI_MODEL || 'gpt-5.5', instructions: conceptSysteem(), input: pakketTekst, reasoning: { effort: 'low' } }),
+      body: JSON.stringify({ model: process.env.OPENAI_MODEL || 'gpt-5.5', instructions: conceptSysteem(klant), input: pakketTekst, reasoning: { effort: 'low' } }),
       signal: AbortSignal.timeout(150000)
     });
     if (!res.ok) return { tekst: null, reden: `Het concept schrijven mislukte (status ${res.status}): ${(await res.text().catch(() => '')).slice(0, 200)}` };
@@ -1114,7 +1131,7 @@ async function maakPakket({ klant, jaar, maand, context, actiepunten, opties, ra
   const siteActies = sectieSiteActies(klant, jaar, maand, rapportData, leesData(nieuwsteRij(rijen, klant, p.jaar, p.maand)));
   const meldingen = [];
   let tekst = bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, verloop, siteActies, meldingen });
-  const concept = await schrijfConcept(tekst);
+  const concept = await schrijfConcept(tekst, klant);
   tekst += `\n\n${CONCEPT_KOP.join('\n')}\n${concept.tekst || `Geen concept meegegeven. ${concept.reden}`}`;
   return { tekst, bestandsnaam: `Learningspakket ${klant} ${jaar}-${String(maand).padStart(2, '0')}.txt`, rapportAanwezig: !!rapportData || !!(rapportTekst && String(rapportTekst).trim()), conceptGeschreven: !!concept.tekst, conceptReden: concept.reden, meldingen };
 }
@@ -1148,4 +1165,4 @@ async function haalVerdieping({ klant, jaar, maand }) {
   return data;
 }
 
-module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, sectieKanaalVerloop, sectieSiteActies, OPDRACHT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
+module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, sectieKanaalVerloop, sectieSiteActies, OPDRACHT, OPDRACHT_HOT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
