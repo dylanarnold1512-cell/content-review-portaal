@@ -264,13 +264,20 @@ function sectieUitsluitingen(g) {
   return regels;
 }
 
-function sectieLinkedIn(l) {
+function sectieLinkedIn(l, extraLi, rapportConversies) {
   const regels = ['LINKEDIN ADS DEZE MAAND'];
   if (!l) { regels.push('Geen LinkedIn account bij deze klant.'); return regels; }
   (l.campagnes || []).forEach((c) => regels.push(`${c.naam || `campagne ${c.id}`} | ${euro(c.kosten)}, ${getal(c.vertoningen)} vertoningen, ${getal(c.klikken)} klikken, ${conv(c.conversies)} conversies, ${getal(c.leads)} leads`));
   if (!(l.campagnes || []).length) regels.push('Geen campagnes met data.');
-  if ((l.advertenties || []).length) regels.push(`Advertenties: ${l.advertenties.length}. LinkedIn geeft alleen een id per advertentie, dus onderwerpen per advertentie zijn niet bekend.`);
-  const bedrijven = (l.bedrijven || []).slice().sort((a, b) => b.klikken - a.klikken).slice(0, 10);
+  const details = (extraLi && extraLi.advertentie_details) || [];
+  const advertenties = (l.advertenties || []).slice().sort((a, b) => b.kosten - a.kosten);
+  const naamVan = (a) => { const d = details.find((x) => x.id === a.id); return d && d.naam; };
+  const metNaam = advertenties.filter(naamVan);
+  if (metNaam.length) { regels.push('Per advertentie'); metNaam.forEach((a) => regels.push(`${naamVan(a)} | ${euro(a.kosten)}, ${getal(a.vertoningen)} vertoningen, ${getal(a.klikken)} klikken, CTR ${ctr(a.klikken, a.vertoningen)}, ${conv(a.conversies)} conversies`)); }
+  if (advertenties.length > metNaam.length) regels.push(`${advertenties.length - metNaam.length} van de ${advertenties.length} advertenties hebben geen naam in LinkedIn, dus daarvan is het onderwerp niet bekend.`);
+  const platform = som(l.campagnes, 'conversies');
+  if (rapportConversies !== undefined && rapportConversies !== null && Math.abs(Number(rapportConversies) - platform) >= 0.5) regels.push(`Het rapport telt ${conv(rapportConversies)} LinkedIn conversies, LinkedIn zelf ${conv(platform)}. Het rapport is leidend voor het totaal. Bij welke advertentie het verschil hoort is niet bekend.`);
+  const bedrijven = (l.bedrijven || []).filter((b) => !String(b.bedrijf).startsWith('urn:') && b.klikken > 0).sort((a, b) => b.klikken - a.klikken).slice(0, 10);
   if (bedrijven.length) { regels.push('Bedrijven met de meeste klikken'); bedrijven.forEach((b) => regels.push(`${b.bedrijf}: ${getal(b.klikken)} klikken, ${getal(b.vertoningen)} vertoningen`)); }
   return regels;
 }
@@ -322,6 +329,12 @@ function toerekenen(g, rapportConversies) {
   nota.verschil = verschilWaarde;
   if (Math.abs(verschilWaarde) < 0.5) { nota.uitleg = 'Het rapport en het platform wijken niet af.'; return { g: kopie, nota }; }
   if (verschilWaarde < 0) { nota.uitleg = `Het rapport toont ${conv(rapportConversies)} conversies en het platform ${conv(platform)}. Het rapport is lager, dus er is niets toegerekend.`; return { g: kopie, nota }; }
+  // Meet het platform helemaal niets, dan is elke toerekening een gok. Dan niet toerekenen.
+  if (platform < 0.5) {
+    nota.onbekend = true;
+    nota.uitleg = `Het rapport toont ${conv(rapportConversies)} Google Ads conversies, Google Ads zelf meet er geen. Het is dus niet bekend bij welke campagne, groep of zoekterm ze horen. Noem alleen het totaal uit het rapport. Zeg nergens dat een campagne, groep of zoekterm geen conversie had of duur was per conversie; waar hieronder 0 conversies staat, betekent dat alleen dat het niet gemeten wordt. Beoordeel die onderdelen op kosten, klikken, CTR en kosten per klik.`;
+    return { g: kopie, nota };
+  }
   const kandidaten = (kopie.campagnes || []).filter((c) => c.status === 'ENABLED');
   const lijst = kandidaten.length ? kandidaten : (kopie.campagnes || []);
   if (!lijst.length) { nota.uitleg = 'Er is geen campagne om het verschil aan toe te rekenen.'; return { g: kopie, nota }; }
@@ -346,35 +359,66 @@ function sectieOpvallend(g, nota) {
   const totKosten = som(camps, 'kosten');
   const totConv = som(camps, 'conversies');
   const gem = totConv > 0 ? totKosten / totConv : null;
-  regels.push(`Samen: ${euro(totKosten)} kosten, ${getal(som(camps, 'klikken'))} klikken, ${conv(totConv)} conversies${gem ? `, gemiddeld ${euro(gem)} per conversie` : ''}${nota && nota.toegepast ? ' (inclusief toegerekende conversies)' : ''}.`);
+  const onbekend = !!(nota && nota.onbekend);
+  regels.push(`Samen: ${euro(totKosten)} kosten, ${getal(som(camps, 'klikken'))} klikken, ${onbekend ? `${conv(nota.rapport)} conversies volgens het rapport` : `${conv(totConv)} conversies`}${gem ? `, gemiddeld ${euro(gem)} per conversie` : ''}${nota && nota.toegepast ? ' (inclusief toegerekende conversies)' : ''}.`);
   const duurste = camps.slice().sort((a, b) => b.kosten - a.kosten)[0];
-  regels.push(`Grootste campagne: ${duurste.campagne} met ${euro(duurste.kosten)} (${nf((duurste.kosten / totKosten) * 100, 0)}% van de kosten) en ${conv(duurste.conversies)} conversies.`);
+  regels.push(`Grootste campagne: ${duurste.campagne} met ${euro(duurste.kosten)} (${nf((duurste.kosten / totKosten) * 100, 0)}% van de kosten)${onbekend ? '.' : ` en ${conv(duurste.conversies)} conversies.`}`);
   const metConv = camps.filter((c) => c.conversies > 0).sort((a, b) => a.kosten / a.conversies - b.kosten / b.conversies);
   if (metConv.length > 1) regels.push(`Laagste kosten per conversie: ${metConv[0].campagne} met ${perConv(metConv[0].kosten, metConv[0].conversies)}. Hoogste: ${metConv[metConv.length - 1].campagne} met ${perConv(metConv[metConv.length - 1].kosten, metConv[metConv.length - 1].conversies)}.`);
   camps.filter((c) => c.conversies === 0 && gem && c.kosten >= gem).forEach((c) => regels.push(`${c.campagne} kostte ${euro(c.kosten)} zonder conversie, meer dan de gemiddelde kosten per conversie van ${euro(gem)}.`));
   const vorige = g.campagnes_vorige_maand || [];
   if (vorige.length) {
-    regels.push(`Tegenover vorige maand: kosten ${verschil(totKosten, som(vorige, 'kosten'))}, klikken ${verschil(som(camps, 'klikken'), som(vorige, 'klikken'))}, conversies ${verschil(totConv, som(vorige, 'conversies'))} (vorige maand ${conv(som(vorige, 'conversies'))} volgens het platform).`);
+    const delen = [`kosten ${verschil(totKosten, som(vorige, 'kosten'))}`, `klikken ${verschil(som(camps, 'klikken'), som(vorige, 'klikken'))}`];
+    if (!onbekend) delen.push(`conversies ${verschil(totConv, som(vorige, 'conversies'))} (vorige maand ${conv(som(vorige, 'conversies'))} volgens het platform)`);
+    regels.push(`Tegenover vorige maand: ${delen.join(', ')}.`);
   }
   const termen = g.zoektermen || [];
   if (termen.length) {
     const goed = termen.filter((t) => t.conversies > 0).sort((a, b) => b.conversies - a.conversies || a.kosten - b.kosten).slice(0, 5);
-    if (goed.length) regels.push(`Zoektermen met conversies: ${goed.map((t) => `${t.zoekterm} (${conv(t.conversies)} conversies, ${euro(t.kosten)})`).join('; ')}.`);
+    if (goed.length) regels.push(`Zoektermen met conversies: ${goed.map((t) => `${t.zoekterm} (${conv(t.conversies)} conversies${t.toegerekend ? ` waarvan ${conv(t.toegerekend)} toegerekend, niet gemeten` : ''}, ${euro(t.kosten)})`).join('; ')}.`);
     if (gem) {
       const slecht = termen.filter((t) => t.conversies === 0 && t.kosten >= gem).sort((a, b) => b.kosten - a.kosten);
       if (slecht.length) regels.push(`Zoektermen zonder conversie met meer kosten dan de gemiddelde kosten per conversie (${euro(gem)}): ${slecht.slice(0, 8).map((t) => `${t.zoekterm} (${euro(t.kosten)})`).join('; ')}. Dit zijn kandidaten om uit te sluiten of te bekijken.`);
       else regels.push(`Geen zoekterm zonder conversie heeft meer kosten dan de gemiddelde kosten per conversie (${euro(gem)}).`);
     }
     const duurst = termen.slice().sort((x, y) => y.kosten - x.kosten).slice(0, 8);
-    regels.push(`Zoektermen met de meeste kosten: ${duurst.map((t) => `${t.zoekterm} (${euro(t.kosten)}, ${getal(t.klikken)} klikken, ${conv(t.conversies)} conversies)`).join('; ')}.`);
+    regels.push(`Zoektermen met de meeste kosten: ${duurst.map((t) => `${t.zoekterm} (${euro(t.kosten)}, ${getal(t.klikken)} klikken${onbekend ? '' : `, ${conv(t.conversies)} conversies`})`).join('; ')}.`);
     const nul = termen.filter((t) => t.conversies === 0);
-    regels.push(`${getal(nul.length)} van de ${getal(termen.length)} zoektermen hadden geen conversie, samen ${euro(som(nul, 'kosten'))}.`);
+    if (!onbekend) regels.push(`${getal(nul.length)} van de ${getal(termen.length)} zoektermen hadden geen conversie, samen ${euro(som(nul, 'kosten'))}.`);
     // Zoektermen over dezelfde zoekwoorden heen: welk deel van het geld ging naar zoektermen die bij een ander zoekwoord of type pasten.
     const perWoord = {};
     termen.forEach((t) => { const k = t.zoekwoord || 'onbekend'; perWoord[k] = perWoord[k] || { kosten: 0, klikken: 0, conversies: 0 }; perWoord[k].kosten += Number(t.kosten); perWoord[k].klikken += Number(t.klikken); perWoord[k].conversies += Number(t.conversies); });
     const woorden = Object.entries(perWoord).sort((x, y) => y[1].kosten - x[1].kosten).slice(0, 5);
-    regels.push(`Zoekwoorden waar de zoektermen de meeste kosten op maakten: ${woorden.map(([k, v]) => `${k} (${euro(v.kosten)}, ${getal(v.klikken)} klikken, ${conv(v.conversies)} conversies)`).join('; ')}.`);
+    regels.push(`Zoekwoorden waar de zoektermen de meeste kosten op maakten: ${woorden.map(([k, v]) => `${k} (${euro(v.kosten)}, ${getal(v.klikken)} klikken${onbekend ? '' : `, ${conv(v.conversies)} conversies`})`).join('; ')}.`);
   }
+  return regels;
+}
+
+// Wat bezoekers uit de advertenties op de site deden, uit de GA4 acties in Rapportage Maanddata.
+const GA4_GROEPEN = [['Via Google Ads', ['Paid Search', 'Paid Shopping', 'Cross-network', 'Display']], ['Via betaald social (LinkedIn en eventueel Meta)', ['Paid Social']]];
+const GA4_GEEN_ACTIE = /^(view_search_results|select_search_result|page_view|scroll|session_start|user_engagement|first_visit)$/;
+
+function sectieSiteActies(klant, jaar, maand, nu, voor) {
+  if (!/Talents$/.test(klant) || !nu || !Array.isArray(nu.channelEvents)) return null;
+  const labels = {};
+  [...((voor && voor.conversiedoelen) || []), ...(nu.conversiedoelen || [])].forEach((d) => { labels[d.eventName] = d.label; });
+  const tel = (data, kanalen) => {
+    const uit = {};
+    ((data && data.channelEvents) || []).filter((e) => kanalen.includes(e.channel) && !GA4_GEEN_ACTIE.test(e.eventName)).forEach((e) => { uit[e.eventName] = (uit[e.eventName] || 0) + Number(e.keyEvents || 0); });
+    return uit;
+  };
+  const vm = vorigePeriode(jaar, maand);
+  const heeftVoor = !!(voor && Array.isArray(voor.channelEvents));
+  const regels = ['WAT BEZOEKERS UIT DE ADVERTENTIES OP DE SITE DEDEN (gemeten in GA4)',
+    'Gebruik dit om verbanden te leggen tussen advertenties en resultaat, bijvoorbeeld veel klikken maar weinig sollicitaties. Deze acties mag je noemen bij het advertentiekanaal. Ze kunnen afwijken van de aantallen in het rapport: tel ze niet op bij het rapport en vervang het rapport er niet mee.'];
+  GA4_GROEPEN.forEach(([titel, kanalen]) => {
+    const a = tel(nu, kanalen);
+    const b = tel(voor, kanalen);
+    const namen = [...new Set([...Object.keys(a), ...Object.keys(b)])].sort((x, y) => (a[y] || 0) - (a[x] || 0));
+    regels.push('', titel);
+    if (!namen.length) regels.push('Geen acties gemeten.');
+    namen.forEach((n) => regels.push(`${labels[n] || n}: ${getal(a[n] || 0)}${heeftVoor ? ` (${MAANDEN[vm.maand - 1]}: ${getal(b[n] || 0)})` : ''}`));
+  });
   return regels;
 }
 
@@ -489,8 +533,9 @@ function sectieLinkedInExtra(x, nu) {
     regels.push('Vorige maand per campagne');
     x.campagnes_vorige_maand.forEach((r) => regels.push(`${liCampagne(nu, r.sleutel)} | ${euro(r.kosten)}, ${getal(r.vertoningen)} vertoningen, ${getal(r.klikken)} klikken, ${conv(r.conversies)} conversies, ${getal(r.leads)} leads`));
   }
-  const demo = [['functie', 'Functie'], ['branche', 'Branche'], ['senioriteit', 'Senioriteit'], ['bedrijfsgrootte', 'Bedrijfsgrootte'], ['functietitel', 'Functietitel']];
-  demo.forEach(([k, kop]) => { soort = k; if ((x[k] || []).length) { regels.push('', `${kop} van wie de advertenties zag of aanklikte, deze maand (sortering: meeste vertoningen eerst; bij branche en functietitel geeft LinkedIn alleen een code)`); x[k].slice(0, 15).forEach((r) => regels.push(rij(r))); } });
+  // Branche en functietitel geeft LinkedIn alleen als code, die laten we weg.
+  const demo = [['functie', 'Functie'], ['senioriteit', 'Senioriteit'], ['bedrijfsgrootte', 'Bedrijfsgrootte']];
+  demo.forEach(([k, kop]) => { soort = k; if ((x[k] || []).length) { regels.push('', `${kop} van wie de advertenties zag of aanklikte, deze maand (sortering: meeste vertoningen eerst)`); x[k].slice(0, 15).forEach((r) => regels.push(rij(r))); } });
   if ((x.advertentie_details || []).length) { regels.push('', `Advertenties in het account: ${x.advertentie_details.length}, waarvan ${x.advertentie_details.filter((a) => a.status === 'ACTIVE').length} actief (namen van de actieve hieronder).`); x.advertentie_details.filter((a) => a.status === 'ACTIVE').slice(0, 25).forEach((a) => regels.push(`${a.naam || 'zonder naam'} | status ${a.status || 'onbekend'}`)); }
   return regels.length > 1 ? regels : null;
 }
@@ -692,7 +737,8 @@ const OPDRACHT = [
 ];
 
 // Concrete kandidaat acties, direct uit de data. ChatGPT kiest hieruit de sterkste en maakt ze af.
-function sectieKandidaten(g, exG) {
+function sectieKandidaten(g, exG, nota) {
+  const onbekend = !!(nota && nota.onbekend);
   const regels = ['KANDIDAAT ACTIES (uit de data, ter keuze voor de next steps)'];
   const totKosten = som(g.campagnes, 'kosten');
   const totConv = som(g.campagnes, 'conversies');
@@ -700,7 +746,7 @@ function sectieKandidaten(g, exG) {
   const termen = g.zoektermen || [];
   const drempel = Math.max(5, gem ? gem * 5 : 5);
   const weg = termen.filter((r) => Number(r.conversies) === 0 && Number(r.kosten) >= drempel).sort((a, b) => b.kosten - a.kosten);
-  if (weg.length) {
+  if (weg.length && !onbekend) {
     regels.push(`Zoektermen uitsluiten: ${getal(weg.length)} zoektermen zonder conversie met minimaal ${euro(drempel)} kosten, samen ${euro(som(weg, 'kosten'))}. Grootste: ${weg.slice(0, 8).map((r) => `${r.zoekterm} (${euro(r.kosten)}, ${getal(r.klikken)} klikken, campagne ${r.campagne})`).join('; ')}.`);
   }
   // Alleen campagnen die nu nog aan staan: een gepauzeerde campagne kun je niet meer verlagen of pauzeren.
@@ -712,7 +758,7 @@ function sectieKandidaten(g, exG) {
       regels.push(`Budget verschuiven: ${goed.campagne} kost ${perConv(goed.kosten, goed.conversies)} per conversie (${euro(goed.kosten)} kosten), ${slecht.campagne} kost ${perConv(slecht.kosten, slecht.conversies)} per conversie (${euro(slecht.kosten)} kosten).`);
     }
   }
-  camp.filter((c) => Number(c.conversies) === 0).forEach((c) => regels.push(`Campagne zonder conversie: ${c.campagne} kostte ${euro(c.kosten)} met ${getal(c.klikken)} klikken en 0 conversies. Kandidaat om budget te verlagen of te pauzeren.`));
+  if (!onbekend) camp.filter((c) => Number(c.conversies) === 0).forEach((c) => regels.push(`Campagne zonder conversie: ${c.campagne} kostte ${euro(c.kosten)} met ${getal(c.klikken)} klikken en 0 conversies. Kandidaat om budget te verlagen of te pauzeren.`));
   const inst = ((exG && exG.campagne_instellingen) || []).filter((r) => r.campagneStatus === 'ENABLED' && Number(r.verlorenDoorBudget) >= 0.1);
   inst.forEach((r) => regels.push(`Budget verhogen: ${r.campagne} liep ${nf(Number(r.verlorenDoorBudget) * 100, 0)}% van de vertoningen mis door budget (dagbudget ${r.budgetPerDag !== undefined ? euro(r.budgetPerDag) : 'onbekend'}, biedstrategie ${r.biedstrategie || 'onbekend'}).`));
   const apparaat = (exG && exG.apparaten) || [];
@@ -724,7 +770,7 @@ function sectieKandidaten(g, exG) {
     }
   }
   const paginas = ((exG && exG.landingspaginas) || []).filter((r) => Number(r.klikken) >= 30 && Number(r.conversies) === 0).sort((a, b) => b.kosten - a.kosten).slice(0, 3);
-  paginas.forEach((r) => regels.push(`Landingspagina: ${r.url} kreeg ${getal(r.klikken)} klikken voor ${euro(r.kosten)} zonder conversie. Kandidaat om de pagina of de advertentie die ernaar verwijst aan te passen.`));
+  if (!onbekend) paginas.forEach((r) => regels.push(`Landingspagina: ${r.url} kreeg ${getal(r.klikken)} klikken voor ${euro(r.kosten)} zonder conversie. Kandidaat om de pagina of de advertentie die ernaar verwijst aan te passen.`));
   if (regels.length === 1) regels.push('Uit de Google data volgt geen duidelijke kandidaat. Kies een kleine test met een duidelijke meting.');
   regels.push('Dit zijn voorstellen op basis van de cijfers, geen besluiten. Kies de sterkste, controleer ze tegen de rest van het pakket en werk ze uit tot concrete next steps. Voor Meta, LinkedIn en Bing zoek je zelf kandidaten in hun blokken.');
   return regels;
@@ -941,7 +987,7 @@ async function haalGeoNamen({ klant, jaar, maand }, extra) {
   return extra;
 }
 
-function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, opdracht, kop, voorSecties, naSecties, zonderActiepunten, kanttekeningen, verloop }) {
+function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, opdracht, kop, voorSecties, naSecties, zonderActiepunten, kanttekeningen, verloop, siteActies, meldingen }) {
   const opt = opties || {};
   const o = new Proxy({}, { get: (_, k) => opt[k] !== false });
   const ex = (verdieping && verdieping.extra) || {};
@@ -952,6 +998,7 @@ function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, optie
   if (g) {
     const t = toerekenen(g, rapportData && rapportData.googleAds ? rapportData.googleAds.conversies : null);
     g = t.g; nota = t.nota;
+    if (nota.onbekend && meldingen) meldingen.push(`Google Ads meet 0 conversies, jouw rapport ${conv(nota.rapport)}. Ze zijn niet aan een campagne gekoppeld. Weet je waar ze bij horen, zet dat dan bij de context en maak het pakket opnieuw.`);
   }
   const delen = [];
   delen.push(kop || [`LEARNINGSPAKKET ${klant.toUpperCase()}, ${MAANDEN[maand - 1].toUpperCase()} ${jaar}`,
@@ -960,12 +1007,13 @@ function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, optie
   delen.push(['CONTEXT VAN DYLAN', context && String(context).trim() ? String(context).trim() : 'Geen extra context aangegeven.']);
   (voorSecties || []).forEach((x) => { if (x) delen.push(x); });
   if (verloop) delen.push(verloop);
+  if (siteActies) delen.push(siteActies);
   if (!zonderActiepunten) delen.push(sectieActiepunten(actiepunten));
   if (rapportTekst) { const rp = sectieRapport(rapportTekst); if (rp) delen.push(rp); }
   if (g) {
     delen.push(['AFSTEMMING MET HET RAPPORT (Google Ads conversies)', nota.uitleg]);
     delen.push(sectieOpvallend(g, nota));
-    delen.push(sectieKandidaten(g, exG));
+    delen.push(sectieKandidaten(g, exG, nota));
     delen.push(sectieCampagnes(g, !!o.vorigeMaand), sectieGroepen(g, !!o.vorigeMaand), sectieZoektermenAlles(g));
     if (o.zoekwoorden) delen.push(sectieZoekwoorden(g));
     if (o.advertenties) delen.push(sectieAdvertenties(g));
@@ -980,7 +1028,7 @@ function bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, optie
     delen.push(['GOOGLE ADS', 'Geen Google Ads data opgehaald voor deze klant.']);
   }
   if (o.linkedin) {
-    delen.push(sectieLinkedIn(verdieping && verdieping.linkedin));
+    delen.push(sectieLinkedIn(verdieping && verdieping.linkedin, ex.linkedin, rapportData && rapportData.linkedIn ? rapportData.linkedIn.conversies : null));
     if (o.extra && ex.linkedin) { const x = sectieLinkedInExtra(ex.linkedin, verdieping && verdieping.linkedin); if (x) delen.push(x); }
   }
   if (o.meta) {
@@ -1062,10 +1110,13 @@ async function maakPakket({ klant, jaar, maand, context, actiepunten, opties, ra
   verdieping.extra = await haalGeoNamen({ klant, jaar, maand }, extra);
   const rapportData = metRapport(leesData(nieuwsteRij(rijen, klant, jaar, maand)), rapportCijfers);
   const verloop = sectieKanaalVerloop({ rijen, klant, jaar, maand, huidig: rapportData, verloopCijfers });
-  let tekst = bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, verloop });
+  const p = vorigePeriode(jaar, maand);
+  const siteActies = sectieSiteActies(klant, jaar, maand, rapportData, leesData(nieuwsteRij(rijen, klant, p.jaar, p.maand)));
+  const meldingen = [];
+  let tekst = bouwTekst({ klant, jaar, maand, context, actiepunten, verdieping, opties, rapportData, rapportTekst, verloop, siteActies, meldingen });
   const concept = await schrijfConcept(tekst);
   tekst += `\n\n${CONCEPT_KOP.join('\n')}\n${concept.tekst || `Geen concept meegegeven. ${concept.reden}`}`;
-  return { tekst, bestandsnaam: `Learningspakket ${klant} ${jaar}-${String(maand).padStart(2, '0')}.txt`, rapportAanwezig: !!rapportData || !!(rapportTekst && String(rapportTekst).trim()), conceptGeschreven: !!concept.tekst, conceptReden: concept.reden };
+  return { tekst, bestandsnaam: `Learningspakket ${klant} ${jaar}-${String(maand).padStart(2, '0')}.txt`, rapportAanwezig: !!rapportData || !!(rapportTekst && String(rapportTekst).trim()), conceptGeschreven: !!concept.tekst, conceptReden: concept.reden, meldingen };
 }
 
 async function haalExtra({ klant, jaar, maand }) {
@@ -1097,4 +1148,4 @@ async function haalVerdieping({ klant, jaar, maand }) {
   return data;
 }
 
-module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, sectieKanaalVerloop, OPDRACHT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
+module.exports = { haalVerdieping, haalExtra, haalGeoNamen, aanvraagBody, sectieLocaties, sectieZoekwoordenVergelijking, sectieLandingspaginasVergelijking, sectieMaandverloop, sectieKanaalVerloop, sectieSiteActies, OPDRACHT, haalNextStepsDocx, leesRapportCijfers, haalNextSteps, maakPakket, bouwTekst, CONCEPT_KOP, conceptSysteem };
