@@ -211,12 +211,14 @@ function foutSignalen(fouten, nu) {
   for (const [workflowId, lijst] of perWorkflow) {
     lijst.sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
     const laatste = lijst[0];
-    const recent = nu - new Date(laatste.startedAt).getTime() <= DREMPELS.foutRoodUren * UUR;
+    const geannuleerd = lijst.filter((f) => f.geannuleerd).length;
+    // Alleen geannuleerde runs geven oranje (zichtbaar in de cockpit, geen Telegram); een echte fout blijft rood.
+    const recent = nu - new Date(laatste.startedAt).getTime() <= DREMPELS.foutRoodUren * UUR && geannuleerd < lijst.length;
     const uitleg = laatste.bericht ? `${laatste.node ? laatste.node + ': ' : ''}${laatste.bericht}` : '';
     signalen.push({
       soort: 'techniek',
       niveau: recent ? 'rood' : 'oranje',
-      tekst: `${laatste.workflowNaam}: ${meervoud(lijst.length, 'mislukte run', 'mislukte runs')} in 7 dagen, laatste ${datumNl(laatste.startedAt)}`,
+      tekst: `${laatste.workflowNaam}: ${meervoud(lijst.length, 'mislukte run', 'mislukte runs')} in 7 dagen${geannuleerd ? `, waarvan ${geannuleerd} geannuleerd door time-out` : ''}, laatste ${datumNl(laatste.startedAt)}`,
       details: uitleg ? [uitleg.slice(0, 300)] : [],
       link: `${N8N_BASE_URL}/workflow/${workflowId}/executions/${laatste.id}`
     });
@@ -517,19 +519,24 @@ async function recenteFouten(workflows, nu, klanten = []) {
   const namen = new Map(workflows.map((w) => [w.id, w.name]));
   const grens = nu - 7 * DAG;
   const fouten = [];
-  let cursor = '';
-  for (let i = 0; i < 4; i++) {
-    const data = await n8nGet(`/executions?status=error&limit=250${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`);
-    const rijen = data.data || [];
-    for (const e of rijen) {
-      const t = new Date(e.startedAt).getTime();
-      if (t < grens) continue;
-      if (!namen.has(e.workflowId)) continue;
-      fouten.push({ id: e.id, workflowId: e.workflowId, workflowNaam: namen.get(e.workflowId), startedAt: e.startedAt });
+  // Ook geannuleerde runs tellen mee (18-12-2026): een time-out geeft status canceled, geen error.
+  // Handmatig gestarte en handmatig gestopte runs slaan we over, want die zijn bewust.
+  for (const status of ['error', 'canceled']) {
+    let cursor = '';
+    for (let i = 0; i < 4; i++) {
+      const data = await n8nGet(`/executions?status=${status}&limit=250${cursor ? '&cursor=' + encodeURIComponent(cursor) : ''}`);
+      const rijen = data.data || [];
+      for (const e of rijen) {
+        const t = new Date(e.startedAt).getTime();
+        if (t < grens) continue;
+        if (!namen.has(e.workflowId)) continue;
+        if (status === 'canceled' && e.mode === 'manual') continue;
+        fouten.push({ id: e.id, workflowId: e.workflowId, workflowNaam: namen.get(e.workflowId), startedAt: e.startedAt, geannuleerd: status === 'canceled' });
+      }
+      const oudste = rijen.length ? new Date(rijen[rijen.length - 1].startedAt).getTime() : 0;
+      if (!data.nextCursor || oudste < grens) break;
+      cursor = data.nextCursor;
     }
-    const oudste = rijen.length ? new Date(rijen[rijen.length - 1].startedAt).getTime() : 0;
-    if (!data.nextCursor || oudste < grens) break;
-    cursor = data.nextCursor;
   }
   // Van de laatste fout per workflow halen we de foutmelding op, zodat je ziet wat er misging zonder n8n te openen.
   const laatstePer = new Map();
@@ -544,7 +551,7 @@ async function recenteFouten(workflows, nu, klanten = []) {
     try {
       const d = await n8nGet(`/executions/${f.id}?includeData=true`);
       const rd = ((d.data || {}).resultData) || {};
-      f.bericht = (rd.error && (rd.error.message || rd.error.description)) || '';
+      f.bericht = (rd.error && (rd.error.message || rd.error.description)) || (f.geannuleerd ? 'Geannuleerd, meestal door de time-out van de workflow' : '');
       f.node = rd.lastNodeExecuted || (rd.error && rd.error.node && rd.error.node.name) || '';
       if (!klantVanWorkflow(f.workflowNaam)) {
         f.klanten = klantenInTekst(invoerVanMislukteStap(d) + ' ' + f.bericht, klanten);
