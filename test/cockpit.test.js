@@ -78,6 +78,17 @@ test('mislukte runs: laatste 48 uur rood, ouder oranje, gegroepeerd per workflow
   assert.equal(s.find((x) => /Publicatie/.test(x.tekst)).niveau, 'oranje');
 });
 
+test('geannuleerde runs (time-out) geven oranje en worden benoemd', () => {
+  const s = c.foutSignalen([
+    { id: '9', workflowId: 'g', workflowNaam: 'BA - AI Meting Google', startedAt: '2026-10-27T18:35:00Z', geannuleerd: true, bericht: 'Geannuleerd, meestal door de time-out van de workflow' }
+  ], NU);
+  assert.equal(s.length, 1);
+  assert.equal(s[0].niveau, 'oranje');
+  assert.match(s[0].tekst, /1 mislukte run/);
+  assert.match(s[0].tekst, /1 geannuleerd door time-out/);
+  assert.match(s[0].details[0], /time-out/);
+});
+
 test('workflows worden aan de juiste klant gekoppeld', () => {
   assert.equal(c.klantVanWorkflow('BA - BCU - Blog Generatie'), 'basecamp-utrecht');
   assert.equal(c.klantVanWorkflow('BA - PPE - Topic Generator'), 'ppe');
