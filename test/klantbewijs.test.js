@@ -91,3 +91,29 @@ test('draaiSysteemcheck: bewijs per klant komt in de uitkomst en een leesfout st
     assert.strictEqual(hirs.kleur, 'oranje');
   } finally { if (prev === undefined) delete process.env.N8N_API_KEY; else process.env.N8N_API_KEY = prev; }
 });
+
+// Google AI meting compleetheid (18-12-2026)
+test('Google meting: ontbrekende week geeft oranje met aantallen', () => {
+  const b = require('../src/services/klantBewijs');
+  const prompts = Array.from({ length: 10 }, (_, i) => ({ klant: 'Schuijt Klussenbedrijf', prompt_id: 'p' + i, taal: 'nl', soort: 'kern', actief: true }));
+  const nu = Date.parse('2026-12-18T09:00:00+01:00');
+  const leeg = b.beoordeelGoogleCompleet({ klantNaam: 'Schuijt Klussenbedrijf', prompts, googleRijen: [], nu });
+  assert.equal(leeg.kleur, 'oranje');
+  assert.match(leeg.tekst, /2026-12-14/);
+  assert.match(leeg.tekst, /nl 0 van 10/);
+  const rijen = prompts.slice(0, 9).map((p) => ({ klant: 'Schuijt Klussenbedrijf', prompt_id: p.prompt_id, taal: 'nl', datum: '2026-12-18' }));
+  assert.equal(b.beoordeelGoogleCompleet({ klantNaam: 'Schuijt Klussenbedrijf', prompts, googleRijen: rijen, nu }).kleur, 'groen');
+  rijen.pop();
+  assert.equal(b.beoordeelGoogleCompleet({ klantNaam: 'Schuijt Klussenbedrijf', prompts, googleRijen: rijen, nu }).kleur, 'oranje');
+});
+
+test('Google meting: op dinsdag telt nog de week ervoor, en rijen met fout tellen niet', () => {
+  const b = require('../src/services/klantBewijs');
+  assert.equal(b.googleWeekStart(Date.parse('2026-12-22T09:00:00+01:00')), '2026-12-14');
+  assert.equal(b.googleWeekStart(Date.parse('2026-12-24T09:00:00+01:00')), '2026-12-21');
+  const prompts = [{ klant: 'K', prompt_id: 'a', taal: 'nl', soort: 'kern', actief: true }, { klant: 'K', prompt_id: 'b', taal: 'nl', soort: 'kern', actief: true }, { klant: 'K', prompt_id: 'c', taal: 'nl', soort: 'extra', actief: true }, { klant: 'K', prompt_id: 'd', taal: 'nl', soort: 'kern', actief: false }];
+  const rijen = [{ klant: 'K', prompt_id: 'a', taal: 'nl', datum: '2026-12-21', fout: 'time-out' }];
+  const r = b.beoordeelGoogleCompleet({ klantNaam: 'K', prompts, googleRijen: rijen, nu: Date.parse('2026-12-24T09:00:00+01:00') });
+  assert.equal(r.kleur, 'oranje');
+  assert.match(r.tekst, /nl 0 van 2/);
+});
