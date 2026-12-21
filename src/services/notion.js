@@ -189,6 +189,16 @@ async function approveItem(clientId, pageId) {
   });
 }
 
+// Notion staat per tekststuk maximaal 2000 tekens toe en maximaal 100 stukken per veld. Lange feedback gaat daarom
+// in meerdere stukken, zodat er niets wegvalt. Bij het lezen plakt plainText de stukken weer aan elkaar.
+function langeTekst(tekst, grootte = 1900) {
+  const t = String(tekst || '');
+  if (t.length > grootte * 100) throw new Error('Je opmerking is te lang. Verstuur hem korter.');
+  const stukken = [];
+  for (let i = 0; i < t.length; i += grootte) stukken.push({ text: { content: t.slice(i, i + grootte) } });
+  return stukken;
+}
+
 async function rejectItem(clientId, pageId, feedback) {
   const config = getClient(clientId);
   const notion = getNotionClient(clientId);
@@ -196,7 +206,7 @@ async function rejectItem(clientId, pageId, feedback) {
     page_id: pageId,
     properties: {
       [config.fields.status]: { select: { name: config.statusValues.rejected } },
-      [config.fields.customerNotes]: { rich_text: [{ text: { content: feedback.slice(0, 2000) } }] }
+      [config.fields.customerNotes]: { rich_text: langeTekst(feedback) }
     }
   });
 }
