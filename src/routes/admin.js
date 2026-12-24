@@ -132,7 +132,8 @@ router.post('/bekijk-als/:clientId', requireAdmin, (req, res) => {
 router.get('/settings', requireAdmin, async (req, res) => {
   try {
     const overzicht = await settingsService.listAllSettings(clients);
-    res.json({ clients: overzicht });
+    // Een beëindigde klant is overal weg uit de admin. Terugzetten kan via Portaal Instellingen in Notion.
+    res.json({ clients: overzicht.filter((c) => c.klantstatus !== 'beëindigd') });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
