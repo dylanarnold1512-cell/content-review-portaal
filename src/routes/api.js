@@ -304,17 +304,28 @@ router.put('/:clientId/items/:pageId/tekst', requireLogin, async (req, res) => {
   }
 });
 
-// De uitgelichte foto van een blog: tonen voor elke blog met een WordPress concept, wijzigen alleen bij een eigen idee
-// dat nog niet live staat. De nieuwe foto komt uit de beeldbank van de klant zelf.
+// De uitgelichte foto van een blog: elke klant ziet hem en kan hem wisselen zolang de blog niet live is. De nieuwe
+// foto komt uit de eigen beeldbank, is een eigen upload of is een gecontroleerde stockfoto. WordPress en Sanity.
+async function fotoToegestaan(req, res) {
+  const config = getClient(req.params.clientId);
+  const item = await notionService.getItemDetail(req.params.clientId, req.params.pageId);
+  if (!blogTekstService.magFotoWijzigen(item, config)) {
+    res.status(403).json({ error: 'De foto van deze blog kan niet meer worden gewijzigd.' });
+    return null;
+  }
+  return { config, item };
+}
+
 router.get('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
   try {
     const config = getClient(req.params.clientId);
     const item = await notionService.getItemDetail(req.params.clientId, req.params.pageId);
-    if (!item.wordpressPostId) return res.json({ url: '', alt: '', kanWijzigen: false });
-    let uit = { url: '', alt: '' };
-    try { uit = await blogTekstService.foto(config.naam, item.wordpressPostId); } catch (err) { return res.json({ url: '', alt: '', kanWijzigen: false }); }
-    const kan = blogTekstService.magTekstAanpassen(item, config) && (await beeldbankService.beeldbankAan(config));
-    res.json({ url: uit.url || '', alt: uit.alt || '', kanWijzigen: !!kan });
+    const niets = { url: '', alt: '', kanWijzigen: false, beeldbank: false };
+    if (!item.wordpressPostId) return res.json(niets);
+    let uit;
+    try { uit = await blogTekstService.foto(config.naam, item.wordpressPostId); } catch (err) { return res.json(niets); }
+    const kan = blogTekstService.magFotoWijzigen(item, config) && uit.wisselbaar !== false;
+    res.json({ url: uit.url || '', alt: uit.alt || '', kanWijzigen: !!kan, beeldbank: !!(kan && (await beeldbankService.beeldbankAan(config))) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -322,7 +333,7 @@ router.get('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
 
 router.put('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
   try {
-    const t = await tekstToegestaan(req, res);
+    const t = await fotoToegestaan(req, res);
     if (!t) return;
     if (!(await beeldbankService.beeldbankAan(t.config))) return res.status(404).json({ error: 'De beeldbank staat niet aan voor deze klant.' });
     const id = String((req.body || {}).driveFileId || '').trim();
@@ -338,13 +349,37 @@ router.put('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
   }
 });
 
-// Eigen foto uploaden bij een eigen idee dat nog niet live staat. De foto komt ook in de beeldbank (zie
-// src/services/blogFotoUpload.js).
+router.get('/:clientId/items/:pageId/foto/stock', requireLogin, async (req, res) => {
+  try {
+    const t = await fotoToegestaan(req, res);
+    if (!t) return;
+    const uit = await blogTekstService.stockZoek(t.config.naam, t.item.wordpressPostId, t.item.titel);
+    res.json({ fotos: uit.fotos || [] });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+router.put('/:clientId/items/:pageId/foto/stock', requireLogin, async (req, res) => {
+  try {
+    const t = await fotoToegestaan(req, res);
+    if (!t) return;
+    const b = req.body || {};
+    const beeld = await blogTekstService.haalStock(b.url);
+    const dataBase64 = beeld.buffer.toString('base64');
+    if (dataBase64.length > beeldbankService.MAX_BASE64) return res.status(400).json({ error: 'Deze foto is te groot. Kies een andere.' });
+    const uit = await blogTekstService.fotoZet(t.config.naam, t.item.wordpressPostId, { dataBase64, mime: beeld.mime, bestandsnaam: 'stockfoto.' + (beeld.mime === 'image/jpeg' ? 'jpg' : beeld.mime.split('/')[1]), alt: String(b.alt || t.item.titel || '').slice(0, 125) });
+    res.json({ ok: true, url: uit.url || '', alt: uit.alt || '' });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Eigen foto uploaden. De foto komt ook in de beeldbank (zie src/services/blogFotoUpload.js).
 router.post('/:clientId/items/:pageId/foto/upload', requireLogin, async (req, res) => {
   try {
-    const t = await tekstToegestaan(req, res);
+    const t = await fotoToegestaan(req, res);
     if (!t) return;
-    if (!(await beeldbankService.beeldbankAan(t.config))) return res.status(404).json({ error: 'De beeldbank staat niet aan voor deze klant.' });
     const uit = await blogFotoUpload.uploadBijBlog(t.config.naam, t.item.wordpressPostId, t.item.titel, req.body || {});
     if (!uit.ok) return res.status(uit.status || 400).json({ error: uit.error });
     res.json(uit);

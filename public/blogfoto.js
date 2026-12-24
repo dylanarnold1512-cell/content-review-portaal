@@ -1,6 +1,5 @@
-// De uitgelichte foto bij een blog. Elke klant ziet welke foto bij de blog hoort. Bij een eigen idee dat nog niet
-// live staat kan de klant een andere foto kiezen uit de eigen beeldbank (src/services/blogTekst.js), of zelf een
-// foto uploaden. Een geuploade foto komt ook in de beeldbank (src/services/blogFotoUpload.js).
+// De uitgelichte foto bij een blog. Elke klant ziet welke foto bij de blog hoort en kan hem wisselen zolang de blog
+// niet live is: uit de eigen beeldbank, een gecontroleerde stockfoto of een eigen upload (src/routes/api.js).
 (function () {
   const MAX_BREEDTE = 1600;
   const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -20,12 +19,15 @@
       ${foto.url ? `<img class="bf-img" src="${esc(foto.url)}" alt="${esc(foto.alt)}">` : ''}
       <div class="bf-tekst"><span class="seo-label">Foto bij deze blog</span>
         <p class="bf-alt">${foto.url ? esc(foto.alt || 'Zonder beschrijving') : 'Er staat nog geen foto bij deze blog. Kies er een, anders kan de blog niet live.'}</p>
-        ${foto.kanWijzigen ? `<div class="bf-knoppen"><button class="btn bf-knop" id="bfKies" type="button">${foto.url ? 'Andere foto kiezen' : 'Foto kiezen'}</button>
+        ${foto.kanWijzigen ? `<div class="bf-knoppen">${foto.beeldbank ? '<button class="btn bf-knop" id="bfKies" type="button">Uit jullie beeldbank</button>' : ''}
+        <button class="btn bf-knop" id="bfStock" type="button">Stockfoto zoeken</button>
         <button class="btn bf-knop" id="bfUpload" type="button">Eigen foto uploaden</button>
         <input type="file" id="bfBestand" accept="image/jpeg,image/png,image/webp" hidden></div>` : ''}
       </div></div><div id="bfKeuze"></div>`;
     const kies = document.getElementById('bfKies');
     if (kies) kies.addEventListener('click', () => openKeuze(blok, foto, item, api, pad, clientId));
+    const stock = document.getElementById('bfStock');
+    if (stock) stock.addEventListener('click', () => openStock(blok, item, api, pad, clientId));
     const upload = document.getElementById('bfUpload');
     const bestand = document.getElementById('bfBestand');
     if (upload && bestand) {
@@ -69,7 +71,7 @@
       const klein = await verklein(bestand);
       const naam = String(bestand.name || 'blogfoto').replace(/\.[^.]+$/, '') + (klein.mime === 'image/webp' ? '.webp' : '.jpg');
       const uit = await api(pad + '/foto/upload', { method: 'POST', body: JSON.stringify({ ...klein, bestandsnaam: naam }) });
-      teken(blok, { url: uit.url, alt: uit.alt, kanWijzigen: true }, item, api, pad, clientId);
+      await toon(item, api, pad, clientId);
       document.getElementById('bfKeuze').innerHTML = '<p class="bf-uitleg">' + (uit.inBeeldbank
         ? 'Klaar. De blog heeft je foto en hij staat ook in jullie beeldbank.'
         : 'Klaar. De blog heeft je foto. Hij staat (nog) niet in jullie beeldbank.') + '</p>';
@@ -95,8 +97,42 @@
       doel.querySelectorAll('.bf-keuze').forEach((x) => { x.disabled = true; });
       b.classList.add('bezig');
       try {
-        const uit = await api(pad + '/foto', { method: 'PUT', body: JSON.stringify({ driveFileId: b.dataset.id }) });
-        teken(blok, { url: uit.url, alt: uit.alt, kanWijzigen: true }, item, api, pad, clientId);
+        await api(pad + '/foto', { method: 'PUT', body: JSON.stringify({ driveFileId: b.dataset.id }) });
+        await toon(item, api, pad, clientId);
+      } catch (err) {
+        fout.textContent = err.message; fout.hidden = false;
+        doel.querySelectorAll('.bf-keuze').forEach((x) => { x.disabled = false; });
+        b.classList.remove('bezig');
+      }
+    }));
+  }
+
+  async function openStock(blok, item, api, pad, clientId) {
+    const doel = document.getElementById('bfKeuze');
+    const knoppen = blok.querySelectorAll('.bf-knop');
+    knoppen.forEach((k) => { k.disabled = true; });
+    doel.innerHTML = '<p class="bf-uitleg">Stockfoto\'s zoeken en controleren... Dit kan een halve minuut duren.</p>';
+    let fotos;
+    try { fotos = (await api(pad + '/foto/stock')).fotos || []; } catch (err) {
+      knoppen.forEach((k) => { k.disabled = false; });
+      doel.innerHTML = '<p class="bf-fout">' + esc(err.message || 'Zoeken is niet gelukt.') + '</p>';
+      return;
+    }
+    knoppen.forEach((k) => { k.disabled = false; });
+    if (!fotos.length) { doel.innerHTML = '<p class="bf-uitleg">Geen passende stockfoto gevonden. Upload gerust een eigen foto.</p>'; return; }
+    doel.innerHTML = '<p class="bf-uitleg">Kies een stockfoto. De blog krijgt direct deze foto.</p><div class="bf-raster">' +
+      fotos.map((a, i) => `<button type="button" class="bf-keuze" data-i="${i}" title="${esc(a.alt)}"><img loading="lazy" src="${esc(a.preview)}" alt="${esc(a.alt)}"></button>`).join('') +
+      '</div><p class="bf-fout" id="bfFout" hidden></p><div class="bf-acties"><button class="btn" id="bfSluit" type="button">Annuleren</button></div>';
+    document.getElementById('bfSluit').addEventListener('click', () => { doel.innerHTML = ''; });
+    doel.querySelectorAll('.bf-keuze').forEach((b) => b.addEventListener('click', async () => {
+      const fout = document.getElementById('bfFout');
+      fout.hidden = true;
+      doel.querySelectorAll('.bf-keuze').forEach((x) => { x.disabled = true; });
+      b.classList.add('bezig');
+      const f = fotos[Number(b.dataset.i)];
+      try {
+        await api(pad + '/foto/stock', { method: 'PUT', body: JSON.stringify({ url: f.url, alt: f.alt }) });
+        await toon(item, api, pad, clientId);
       } catch (err) {
         fout.textContent = err.message; fout.hidden = false;
         doel.querySelectorAll('.bf-keuze').forEach((x) => { x.disabled = false; });

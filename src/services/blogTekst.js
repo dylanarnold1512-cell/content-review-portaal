@@ -11,6 +11,13 @@ function magTekstAanpassen(item, config) {
   return item.status === sv.review || item.status === sv.approved;
 }
 
+// De foto mag bij elke blog met een concept die nog niet live is, niet alleen bij een eigen idee.
+function magFotoWijzigen(item, config) {
+  const sv = (config && config.statusValues) || {};
+  if (!item || !item.wordpressPostId) return false;
+  return item.status === sv.review || item.status === sv.approved;
+}
+
 async function roepN8n(klant, body, fetchFn = fetch) {
   const geheim = process.env.N8N_PORTAAL_GEHEIM;
   if (!geheim) throw Object.assign(new Error('Tekst aanpassen is nog niet ingesteld.'), { status: 503 });
@@ -93,4 +100,21 @@ function htmlNaarBlokken(html) {
 const foto = (klant, wpPostId, fetchFn) => roepN8n(klant, { actie: 'foto', wpPostId }, fetchFn);
 const fotoZet = (klant, wpPostId, inv, fetchFn) => roepN8n(klant, { actie: 'fotoZet', wpPostId, dataBase64: inv.dataBase64, mime: inv.mime, bestandsnaam: inv.bestandsnaam, alt: inv.alt }, fetchFn);
 
-module.exports = { magTekstAanpassen, ophalen, opslaan, foto, fotoZet, htmlNaarBlokken, richText };
+// Stockfoto's die door de AI controle zijn gekomen (workflow "Stockfoto met controle").
+const stockZoek = (klant, wpPostId, titel, fetchFn) => roepN8n(klant, { actie: 'stockZoek', wpPostId, titel }, fetchFn);
+
+// Alleen foto's van de stockdienst zelf worden opgehaald, nooit een willekeurig adres.
+const STOCK_ADRES = /^https:\/\/pixabay\.com\/get\/[A-Za-z0-9_.-]+$/;
+async function haalStock(url, fetchFn = fetch) {
+  if (!STOCK_ADRES.test(String(url || ''))) throw Object.assign(new Error('Deze foto kan niet worden gebruikt.'), { status: 400 });
+  const fout = () => Object.assign(new Error('De foto kon niet worden opgehaald. Zoek opnieuw.'), { status: 502 });
+  let res;
+  try { res = await fetchFn(url, { signal: AbortSignal.timeout(30000) }); } catch (err) { throw fout(); }
+  if (!res.ok) throw fout();
+  const mime = String(res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) throw fout();
+  const buffer = Buffer.from(await res.arrayBuffer());
+  return { buffer, mime };
+}
+
+module.exports = { magTekstAanpassen, magFotoWijzigen, stockZoek, haalStock, ophalen, opslaan, foto, fotoZet, htmlNaarBlokken, richText };
