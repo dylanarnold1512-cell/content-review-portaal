@@ -11,6 +11,7 @@ const prestatiesService = require('../services/prestaties');
 const rapportenService = require('../services/rapporten');
 const aiZichtbaarheidService = require('../services/aiZichtbaarheid');
 const beeldbankService = require('../services/beeldbank');
+const storiesService = require('../services/stories');
 const ideeblogService = require('../services/ideeblog');
 const { voorbeeldenVoor } = require('../config/voorbeelden');
 const blogTekstService = require('../services/blogTekst');
@@ -624,6 +625,34 @@ router.delete('/:clientId/ideeblog/:pageId', requireLogin, async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// Stories: de geplande dagelijkse stories bekijken en aanpassen (zie src/services/stories.js).
+const isAdmin = (req) => Boolean(req.session && req.session.isAdmin);
+function storiesFout(res, err) {
+  if (!err.status) console.error('Stories:', err.message);
+  res.status(err.status || 500).json({ error: err.status ? err.message : 'De stories laden even niet. Probeer het later opnieuw.' });
+}
+
+router.get('/:clientId/stories', requireLogin, async (req, res) => {
+  try { res.json(await storiesService.overzicht(getClient(req.params.clientId).naam, isAdmin(req))); } catch (err) { storiesFout(res, err); }
+});
+
+router.put('/:clientId/stories/kanaal/:kanaalId/pauze', requireLogin, async (req, res) => {
+  try { res.json(await storiesService.pauzeer(getClient(req.params.clientId).naam, req.params.kanaalId, (req.body || {}).gepauzeerd === true, isAdmin(req))); } catch (err) { storiesFout(res, err); }
+});
+
+router.put('/:clientId/stories/:storyId', requireLogin, async (req, res) => {
+  try { res.json(await storiesService.wijzig(getClient(req.params.clientId).naam, req.params.storyId, req.body || {}, isAdmin(req))); } catch (err) { storiesFout(res, err); }
+});
+
+router.get('/:clientId/stories/:storyId/beeld', requireLogin, async (req, res) => {
+  try {
+    const jpg = await storiesService.beeldVoorKlant(getClient(req.params.clientId).naam, req.params.storyId, isAdmin(req));
+    res.set('Content-Type', 'image/jpeg');
+    res.set('Cache-Control', 'private, max-age=3600');
+    res.send(jpg);
+  } catch (err) { storiesFout(res, err); }
 });
 
 // Beeldbank: afbeeldingen aanleveren. De browser verkleint, de n8n workflow Beeldbank Verwerk bepaalt map,

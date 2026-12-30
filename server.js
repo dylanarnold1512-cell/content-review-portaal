@@ -48,6 +48,20 @@ app.get('/cover.png', (req, res) => {
     return res.status(500).end();
   }
 });
+// Beeld van een story, opgehaald door Meta op het moment van plaatsen (zie src/services/stories.js).
+app.get('/story-beeld/:bestand', async (req, res) => {
+  const m = /^([a-z0-9]{32})\.jpg$/.exec(req.params.bestand);
+  try {
+    const jpg = m && await require('./src/services/stories').beeldOpSleutel(m[1]);
+    if (!jpg) return res.status(404).end();
+    res.set('Content-Type', 'image/jpeg');
+    res.set('Cache-Control', 'no-store');
+    return res.send(jpg);
+  } catch (e) {
+    console.error('Story beeld:', e.message);
+    return res.status(502).end();
+  }
+});
 app.use('/api/admin', adminRoutes);
 app.use('/api/lp/kloon', lpKloonRoutes); // moet voor /api/lp staan
 app.use('/api/lp', lpRoutes);

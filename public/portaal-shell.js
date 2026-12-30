@@ -11,6 +11,7 @@
     merkprofiel: 'Merkprofiel',
     kennisdocument: 'Kennisdocument',
     beeldbank: 'Beeldbank',
+    stories: 'Stories',
     paginas: 'Landingspagina\'s'
   };
   // Het adres gebruikt de woorden die de klant in het menu ziet, niet onze interne namen.
@@ -23,6 +24,7 @@
     merkprofiel: 'merkprofiel',
     kennisdocument: 'kennisdocument',
     beeldbank: 'beeldbank',
+    stories: 'stories',
     paginas: 'paginas'
   };
 

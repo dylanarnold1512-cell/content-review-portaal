@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="/portaal.css">
   <link rel="stylesheet" href="/portaal-verhaal.css">
   <link rel="stylesheet" href="/portaal-rust.css">
+  <link rel="stylesheet" href="/stories.css">
 </head>
 <body>
 
@@ -56,6 +57,7 @@
         <div class="p-nav-label">Content</div>
         <button type="button" class="tab-btn p-nav-item" data-tab="blogs"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Blogs<span class="p-teller hidden" id="blogsTeller" aria-label="Blogs die op jouw review wachten"></span></button>
         <button type="button" class="tab-btn p-nav-item hidden" data-tab="ideeblog" id="ideeblogTabBtn"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Bloggenerator<span class="p-nieuw hidden" id="ideeblogNieuw">Nieuw</span></button>
+        <button type="button" class="tab-btn p-nav-item hidden" data-tab="stories" id="storiesTabBtn"><svg class="p-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M3 7v10M21 7v10"/></svg>Stories</button>
       </div>
       <div class="p-nav-groep">
         <div class="p-nav-label">Resultaten</div>
@@ -154,6 +156,12 @@
   <div id="ideeblogTab" class="tab-panel hidden">
     <div id="ideeblogInhoud"></div>
   </div>
+  <div id="storiesTab" class="tab-panel hidden">
+    <div class="p-pagina">
+      <div class="p-ov-kop"><div><h1>Stories</h1><p>Elke dag plaatsen we een story voor jullie op Instagram en Facebook. Je hoeft niets te doen. Wil je een foto of tekst anders, dan pas je dat hier aan.</p></div></div>
+      <div id="storiesInhoud"></div>
+    </div>
+  </div>
   <div id="beeldbankTab" class="tab-panel hidden">
     <div class="p-pagina">
       <div class="p-ov-kop"><div><h1>Beeldbank</h1><p>Lever hier foto's aan voor jullie blogs. Wij verkleinen ze, geven ze een passende naam en alt tekst en zetten ze in de juiste map. Jullie hoeven niets te sorteren.</p></div></div>
@@ -251,6 +259,7 @@
 <script src="/ai-antwoord.js"></script>
 <script src="/ai-zichtbaarheid.js"></script>
 <script src="/beeldbank.js"></script>
+<script src="/stories.js"></script>
 <script src="/ideeblog.js"></script>
 <script src="/goedkeuren.js"></script>
 <script src="/blogtekst.js"></script>

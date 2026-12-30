@@ -205,3 +205,15 @@ zip-bestand terug, dat je zelf toepast:
 - **Eigen database in plaats van rechtstreeks Notion** als het aantal
   klanten/reviewers groeit en de Notion API-rate limit gaat knellen: dat
   raakt alleen `src/services/notion.js`, de rest van de app blijft gelijk.
+
+## Stories (concept, staat uit)
+
+Het tabblad Stories toont de geplande dagelijkse stories per kanaal. n8n plant en plaatst, het portaal leest en wijzigt
+alleen de tabellen `stories_kanalen` en `stories_planning` (zie `src/services/stories.js`). `src/services/storyBeeld.js`
+tekent het beeld. Per kanaal in `stories_kanalen`:
+
+- `zichtbaar_voor_klant`: de klant ziet het tabblad. Uit: alleen zichtbaar als je vanuit de admin meekijkt.
+- `actief`: de planner maakt stories voor dit kanaal.
+- `testmodus`: aan betekent wel plannen, niet plaatsen. De weekmail gaat dan alleen naar Dylan.
+
+Zinnen komen uit `stories_zinnen` en worden pas gebruikt als `goedgekeurd` aan staat.
