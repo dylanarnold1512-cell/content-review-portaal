@@ -232,6 +232,7 @@ async function bewaarVeld({ clientId, naam, veld, waarde }) {
 }
 
 module.exports = {
+  zoekRij,
   GROEPEN,
   zoekRij,
   leesGegevens,

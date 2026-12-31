@@ -73,6 +73,7 @@ async function init() {
   const me = await api('/me');
   if (me.clientId) {
     const meInfo = await api('/client-info?slug=' + encodeURIComponent(me.clientId)).catch(() => null);
+    state.alsBeheerder = Boolean(me.alsBeheerder);
     if (me.alsBeheerder) toonMeekijkBalk(meInfo ? meInfo.naam : me.clientId);
     await enterApp(me.clientId, meInfo);
   }
@@ -727,8 +728,15 @@ async function renderDetail() {
   ].join('');
   const strategyBlock = strategyRows ? `<div class="seo-box strategy-box">${strategyRows}</div>` : '';
 
+  // Alleen de beheerder: een mislukte blog na het kiezen van een foto weer in de normale route zetten.
+  const vrijgeven = state.alsBeheerder && item.status === 'Fout' && item.wordpressPostId && state.reviewEnabled;
   let actionsBlock = '';
-  if (!state.reviewEnabled) {
+  if (vrijgeven) {
+    actionsBlock = `<div class="feedback-box"><span class="seo-label">Alleen voor jou: vrijgeven</span>
+      ${item.opmerkingenKlant ? `<p>${escapeHtml(item.opmerkingenKlant)}</p>` : ''}
+      <p>Kies eerst een foto hierboven en controleer de blog. Daarna gaat hij naar Ter review en krijgt de klant de gewone mail.</p>
+      <button class="btn btn-approve" id="vrijgevenBtn" type="button">Vrijgeven en klant mailen</button></div>`;
+  } else if (!state.reviewEnabled) {
     actionsBlock = `<div class="no-review-note">Dit is een leesweergave. Beoordelen is voor jullie niet nodig.</div>`;
   } else if (isReviewStatus) {
     actionsBlock = `
@@ -777,6 +785,22 @@ async function renderDetail() {
   if (window.Publiceren) window.Publiceren.vulDetail(item, state);
   if (window.BlogFoto) window.BlogFoto.toon(item, api, `/${state.clientId}/items/${item.id}`, state.clientId);
   if (window.BlogTekst) window.BlogTekst.toon(item, api, `/${state.clientId}/items/${item.id}`, () => renderDetail());
+
+  const vrijgevenBtn = document.getElementById('vrijgevenBtn');
+  if (vrijgevenBtn) {
+    vrijgevenBtn.addEventListener('click', async () => {
+      if (!confirm('De klant krijgt nu een mail over deze blog. Doorgaan?')) return;
+      vrijgevenBtn.disabled = true;
+      try {
+        const uit = await api(`/${state.clientId}/items/${item.id}/vrijgeven`, { method: 'POST' });
+        alert('De mail gaat naar ' + uit.naar + '.');
+        await loadItems();
+      } catch (err) {
+        alert(err.message);
+        vrijgevenBtn.disabled = false;
+      }
+    });
+  }
 
   const approveBtn = document.getElementById('approveBtn');
   if (approveBtn) {

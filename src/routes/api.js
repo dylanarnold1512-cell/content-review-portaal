@@ -15,6 +15,7 @@ const ideeblogService = require('../services/ideeblog');
 const { voorbeeldenVoor } = require('../config/voorbeelden');
 const blogTekstService = require('../services/blogTekst');
 const blogFotoUpload = require('../services/blogFotoUpload');
+const blogVrijgeven = require('../services/blogVrijgeven');
 const publicerenService = require('../services/publiceren');
 const publicatieMoment = require('../services/publicatieMoment');
 const documentTekst = require('../services/documentTekst');
@@ -309,7 +310,7 @@ router.put('/:clientId/items/:pageId/tekst', requireLogin, async (req, res) => {
 async function fotoToegestaan(req, res) {
   const config = getClient(req.params.clientId);
   const item = await notionService.getItemDetail(req.params.clientId, req.params.pageId);
-  if (!blogTekstService.magFotoWijzigen(item, config)) {
+  if (!blogTekstService.magFotoWijzigen(item, config, Boolean(req.session.isAdmin))) {
     res.status(403).json({ error: 'De foto van deze blog kan niet meer worden gewijzigd.' });
     return null;
   }
@@ -324,7 +325,7 @@ router.get('/:clientId/items/:pageId/foto', requireLogin, async (req, res) => {
     if (!item.wordpressPostId) return res.json(niets);
     let uit;
     try { uit = await blogTekstService.foto(config.naam, item.wordpressPostId); } catch (err) { return res.json(niets); }
-    const kan = blogTekstService.magFotoWijzigen(item, config) && uit.wisselbaar !== false;
+    const kan = blogTekstService.magFotoWijzigen(item, config, Boolean(req.session.isAdmin)) && uit.wisselbaar !== false;
     res.json({ url: uit.url || '', alt: uit.alt || '', kanWijzigen: !!kan, beeldbank: !!(kan && (await beeldbankService.beeldbankAan(config))) });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -382,6 +383,25 @@ router.post('/:clientId/items/:pageId/foto/upload', requireLogin, async (req, re
     if (!t) return;
     const uit = await blogFotoUpload.uploadBijBlog(t.config.naam, t.item.wordpressPostId, t.item.titel, req.body || {});
     if (!uit.ok) return res.status(uit.status || 400).json({ error: uit.error });
+    res.json(uit);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Beheerder geeft een blog met status Fout vrij: naar Ter review en de gewone mail naar de klant.
+router.post('/:clientId/items/:pageId/vrijgeven', requireLogin, async (req, res) => {
+  try {
+    if (!req.session.isAdmin) return res.status(403).json({ error: 'Alleen voor de beheerder.' });
+    const { clientId, pageId } = req.params;
+    const config = getClient(clientId);
+    const item = await notionService.getItemDetail(clientId, pageId);
+    const settings = await settingsService.getClientSettings(clientId, config);
+    const uit = await blogVrijgeven.geefVrij({ clientId, item: { ...item, id: pageId }, config, reviewAan: settings.reviewEnabled }, {
+      haalFoto: () => blogTekstService.foto(config.naam, item.wordpressPostId),
+      haalKlantRij: () => workflowGegevensService.zoekRij(clientId, config.naam),
+      zetStatus: (status, opmerkingen) => notionService.zetStatusEnOpmerkingen(clientId, pageId, status, opmerkingen)
+    });
     res.json(uit);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
