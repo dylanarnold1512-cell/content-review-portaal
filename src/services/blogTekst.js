@@ -12,9 +12,11 @@ function magTekstAanpassen(item, config) {
 }
 
 // De foto mag bij elke blog met een concept die nog niet live is, niet alleen bij een eigen idee.
-function magFotoWijzigen(item, config) {
+function magFotoWijzigen(item, config, isBeheerder = false) {
   const sv = (config && config.statusValues) || {};
   if (!item || !item.wordpressPostId) return false;
+  // Bij een mislukte blog kiest alleen de beheerder een foto, de klant ziet dan de melding dat wij ernaar kijken.
+  if (item.status === 'Fout') return isBeheerder === true;
   return item.status === sv.review || item.status === sv.approved;
 }
 

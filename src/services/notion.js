@@ -189,6 +189,15 @@ async function approveItem(clientId, pageId) {
   });
 }
 
+// Voor het vrijgeven van een mislukte blog (src/services/blogVrijgeven.js).
+async function zetStatusEnOpmerkingen(clientId, pageId, status, opmerkingen) {
+  const config = getClient(clientId);
+  const notion = getNotionClient(clientId);
+  const properties = { [config.fields.status]: { select: { name: status } } };
+  if (config.fields.customerNotes) properties[config.fields.customerNotes] = { rich_text: langeTekst(opmerkingen) };
+  await notion.pages.update({ page_id: pageId, properties });
+}
+
 // Notion staat per tekststuk maximaal 2000 tekens toe en maximaal 100 stukken per veld. Lange feedback gaat daarom
 // in meerdere stukken, zodat er niets wegvalt. Bij het lezen plakt plainText de stukken weer aan elkaar.
 function langeTekst(tekst, grootte = 1900) {
@@ -454,6 +463,7 @@ module.exports = {
   listItems,
   getItemDetail,
   approveItem,
+  zetStatusEnOpmerkingen,
   rejectItem,
   createIdea,
   createIdeeblog,
